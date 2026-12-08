@@ -24,7 +24,7 @@ const state = {
 // 工具函式
 // ============================================================
 function isGasConfigured() {
-  return Boolean(GAS_URL && GAS_URL !== "https://script.google.com/macros/s/AKfycbwrK7OQasVSi7CYuMdbvFu2Dcy0ZzBxvzYoFuKRU4nyFEdzuwuIjPH-LYHA0PxE7iZ8yA/exec" && GAS_URL.startsWith("http"));
+  return Boolean(GAS_URL && GAS_URL !== "在此填入部署後的網址" && GAS_URL.startsWith("http"));
 }
 
 function escapeHtml(str) {

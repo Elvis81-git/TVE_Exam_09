@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T11:16:38.819529+00:00",
+  "generatedAt": "2026-12-15T13:03:47.076529+00:00",
   "source": "https://web1.tcte.edu.tw/EXAM/{year}_4y/",
   "years": [
     "112",
@@ -329,7 +329,7 @@
       "subjectFullName": "專業科目(二)：測量實習、製圖實習",
       "totalQuestions": 40,
       "examType": "multiple_choice",
-      "flaggedQuestions": 30,
+      "flaggedQuestions": 31,
       "path": "data/exams/112-4y-06-2.json"
     },
     {
@@ -609,7 +609,7 @@
       "subjectFullName": "專業科目(二)：日文閱讀與翻譯(日語文型練習、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 5,
+      "flaggedQuestions": 7,
       "path": "data/exams/112-4y-16-2.json"
     },
     {
@@ -1337,7 +1337,7 @@
       "subjectFullName": "專業科目(一)：藝術概論",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 28,
+      "flaggedQuestions": 29,
       "path": "data/exams/113-4y-20-1.json"
     },
     {

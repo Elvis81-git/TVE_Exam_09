@@ -21,7 +21,9 @@
     "superscript_subscript_crop_likely": 1285,
     "formula_heavy_check_original": 752,
     "empty_option_text_image_likely": 188,
-    "practical_no_standard_answer": 8
+    "brace_crop_likely": 20,
+    "practical_no_standard_answer": 8,
+    "radical_crop_likely": 2
   },
   "problems": [],
   "legacy09Regression": null

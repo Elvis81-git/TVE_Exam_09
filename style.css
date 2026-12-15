@@ -26,7 +26,7 @@ body {
   margin: 0;
   /* 標楷體 for readability (Pan's request); fall back to serif/sans
      on devices without a Kai font. Slightly wider letter spacing. */
-  font-family: "DFKai-SB", "BiauKai", "標楷體", "KaiTi", "Noto Serif TC", serif;
+  font-family: "Microsoft JhengHei", "微軟正黑體", "PingFang TC", "Noto Sans TC", sans-serif;
   letter-spacing: 0.04em;
   background: var(--bg);
   color: var(--text);

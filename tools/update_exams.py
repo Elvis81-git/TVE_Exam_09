@@ -168,6 +168,53 @@ def join_lines(text):
     return "\n".join(parts)
 
 
+def clean_page_numbers(text):
+    """Remove printed page numbers ("- 2 -" .. "- 11-") leaked into text.
+
+    Only unambiguous positions are touched: standalone lines, text
+    start/end, or directly before a section announcement. Internal
+    look-alikes that are real content stay: tool-steel grades
+    "6 - 6 - 4 - 2 型鉬系高速鋼" (112 機械群專業二 Q1 option C),
+    organic names "4 - 乙基 - 2 - 庚烯" (113 化工群專業二 Q11),
+    angle lists "① – 10 °、② – 8 °" (113 機械群專業二 Q23)."""
+    t = text or ""
+    # Standalone page-number lines anywhere (practical papers leak
+    # "- 3-\n參考附圖\n-4-\n- 5-\n-6-" into the stem tail).
+    t = re.sub(r"(?m)^[ \t]*-\s*\d{1,2}\s*-[ \t]*\n?", "", t)
+    # Leading: "-2- 一、選擇題…" group announcement prefix.
+    t = re.sub(r"^\s*-\s*\d{1,2}\s*-\s*", "", t)
+    # Before a section announcement: "so far -6- IV. 閱讀測驗",
+    # "athlete. -10- 二、非選擇題".
+    t = re.sub(r"\s*-\s*\d{1,2}\s*-\s*(?=(?:[一二三四五六七八九十]+、|"
+               r"第[一二三四五六七八九十參肆伍]+部分|[IVX]{1,4}\s*[.．、]|▲))",
+               " ", t)
+    # Trailing, possibly repeated: "…百分濕度 -10-\n-11-".
+    t = re.sub(r"(?:[\s\n]*-\s*\d{1,2}\s*-)+\s*$", "", t)
+    return t.strip(" \n")
+
+
+# Next-section announcements that leak into the last question of a
+# section (國文 Q38 option D absorbing 二、寫作測驗 + the writing
+# prompt, 英文 Q42 absorbing 二、非選擇題, …). A section heading at
+# the very start of a group stem is legitimate ("二、文法:第6-15題"
+# in 日語) and is kept; only mid-text occurrences are cut.
+_NEXT_SECTION_RE = re.compile(
+    r"[一二三四五六七八九十]+、\s*(?:寫作測驗|非選擇題)"
+    r"|第[一二三四五六七八九十參肆伍]+部分"
+    r"|第[IVX]{1,4}部分")
+
+
+def clean_leakage(text):
+    """Cut page-number / next-section leakage from any text field."""
+    t = clean_page_numbers(text or "")
+    m = _NEXT_SECTION_RE.search(t)
+    if m and m.start() > 0:
+        t = t[:m.start()]
+    # Trailing roman-numeral section fragment: "so far IV."
+    t = re.sub(r"\s+[IVX]{1,4}\s*[.．]\s*$", "", t)
+    return clean_page_numbers(t)
+
+
 def clean_option_tail(text):
     """Cut page furniture / next-group leakage from an option's tail.
 
@@ -177,7 +224,7 @@ def clean_option_tail(text):
     ~90 header/group leaks like "儲值卡支付\\n113 年四技商業與管理群…
     專業科目(一) ▲ 閱讀下文,回答第18-19 題…"). Only unambiguous
     markers are cut; legitimate option content is left alone."""
-    t = text or ""
+    t = clean_leakage(text or "")
     for pat in (
         r"▲\s*(?:閱讀|根據|依據|請|下文|下列|回答)",
         r"(?:閱讀下文|閱讀下列|依據下文|依據下列|請閱讀)\s*[，,、]?\s*回答第\s*\d+",
@@ -226,7 +273,7 @@ def clean_option_tail(text):
     # Page-number tails: "- 3-", "-4-", "- 12".
     t = re.sub(r"[\s\n]*-\s*\d{1,2}\s*-\s*$", "", t)
     t = re.sub(r"\n\s*-\s*\d{1,2}\s*$", "", t)
-    return t.strip(" \n")
+    return clean_leakage(t)
 
 
 # --- Rule-based super/subscript restoration -------------------------------
@@ -281,8 +328,32 @@ def restore_scripts(text):
                r"\s*[-–−]\s*([123])\b", r"\1\2<sup>-\3</sup>", t)
     # Area/volume: "100 m 2" (number + unit + bare 2/3 before CJK/end).
     t = re.sub(r"(\d+(?:\.\d+)?\s*)(cm|mm|km|m)\s+([23])"
-               r"(?=\s*(?:[，。,;；)）]|$|[\u4e00-\u9fff]))",
+               r"(?=\s*(?:[，。,;；?？)）]|$|[\u4e00-\u9fff]))",
                r"\1\2<sup>\3</sup>", t)
+    # Area unit without a leading number: "面積應設計為多少 m 2?"
+    # (115 化工群專業一 Q50).
+    t = re.sub(r"(?<=[\u4e00-\u9fff]\s)(cm|mm|km|m)\s+([23])"
+               r"(?=\s*[?？，。,;；)）])", r"\1<sup>\2</sup>", t)
+    # Unit exponent after a slash: "10 m / s 2", "210 kgf / cm 2",
+    # "g / m 2", "9.0 g / cm 3", "43 kg / mm 2", "10 rad / s 2",
+    # "10 m/s 2". Require a number/unit before the slash so plain
+    # division of variables is untouched.
+    t = re.sub(r"((?:\d+(?:\.\d+)?|kgf|rad|kg|cm|mm|km|mol|Pa|Wb|N|W|J|m|g|s|個)"
+               r"\s*/\s*)(cm|mm|km|m|s|h)\s+([23])(?!\d)",
+               r"\1\2<sup>\3</sup>", t)
+    # Glued volume/area after a number: "0.00314 m3 ∙ s-1" (115
+    # 化工群專業一 Q45 group stem), "5 cm3". The following-context
+    # requirement keeps model names like "M3" (no leading number)
+    # and codes like "3m3" alone.
+    t = re.sub(r"(\d+(?:\.\d+)?\s*)(cm|mm|km|m)([23])"
+               r"(?=\s*(?:[，。,;；)）·∙・]|$|[\u4e00-\u9fff]))",
+               r"\1\2<sup>\3</sup>", t)
+    # Radical lost before an electrical unit: "220 3 V" for 220√3 V
+    # (112 電機類專業二 Q30), options "5 2 A" for 5√2 A. A bare
+    # single digit 2-9 between a number and V/A/Ω is the radicand;
+    # the √ itself is a vector drawing in these papers.
+    t = re.sub(r"(?<![\d.])(\d+(?:\.\d+)?)\s+([2-9])\s+(V|A|Ω)(?![A-Za-z])",
+               r"\1√\2 \3", t)
     # log base: log 10 ( x ) -> log<sub>10</sub>( x )
     t = re.sub(r"\blog\s+(2|3|5|10)\s*\(", r"log<sub>\1</sub>(", t)
     # Chemical formulas, spaced first: C 3 H 8 / C 2 H 6 / CH 4 / CO 2.
@@ -291,14 +362,22 @@ def restore_scripts(text):
         if e1 in _ELEMENTS and e2 in _ELEMENTS:
             return f"{e1}<sub>{n1}</sub>{e2}<sub>{n2}</sub>"
         return m.group(0)
-    t = re.sub(r"\b([A-Z][a-z]?)\s+(\d{1,2})\s+([A-Z][a-z]?)\s+(\d{1,2})\b",
+    # Note: \b fails between a digit and a CJK character (both are
+    # word characters), so "0.1 M AgNO3標準水溶液" (113 化工群專業二
+    # Q49 group stem) was missed. Use ASCII-only boundaries instead.
+    t = re.sub(r"(?<![A-Za-z0-9])([A-Z][a-z]?)\s+(\d{1,2})\s+"
+               r"([A-Z][a-z]?)\s+(\d{1,2})(?![A-Za-z0-9])",
                _spaced_pair, t)
-    t = re.sub(r"\b(CH|CO|NH|SO|NO)\s+(\d)\b", r"\1<sub>\2</sub>", t)
-    t = re.sub(r"\bH\s+2\s+(O|S)\b", r"H<sub>2</sub>\1", t)
+    t = re.sub(r"(?<![A-Za-z0-9])(CH|CO|NH|SO|NO)\s+(\d)(?![A-Za-z0-9])",
+               r"\1<sub>\2</sub>", t)
+    t = re.sub(r"(?<![A-Za-z0-9])H\s+2\s+(O|S)(?![A-Za-z0-9])",
+               r"H<sub>2</sub>\1", t)
     # Chemical formulas, compact: CO2, H2SO4, C8H18 (validated elements).
-    t = re.sub(r"\b(?:[A-Z][a-z]?\d*){2,}\b", _chem_token_sub, t)
+    t = re.sub(r"(?<![A-Za-z0-9])(?:[A-Z][a-z]?\d*){2,}(?![A-Za-z0-9])",
+               _chem_token_sub, t)
     # Single-element diatomic formulas.
-    t = re.sub(r"\b(H|O|N|F|Cl|Br|I)(2)\b", r"\1<sub>\2</sub>", t)
+    t = re.sub(r"(?<![A-Za-z0-9])(H|O|N|F|Cl|Br|I)(2)(?![A-Za-z0-9])",
+               r"\1<sub>\2</sub>", t)
     # Coefficient + variable power: 27t 2 + 52t -> 27t<sup>2</sup> + 52t.
     t = re.sub(r"\b(\d+)([a-z])\s+([2-9])(?=\s*[+\-−=,，。])",
                r"\1\2<sup>\3</sup>", t)
@@ -335,6 +414,13 @@ def strip_page_furniture(text, year):
             continue
         if re.fullmatch(r"第\s*\d+\s*頁.*", s):
             continue
+        # Standalone printed page number line ("- 3-", "-11-").
+        if re.fullmatch(r"-\s*\d{1,2}\s*-", s):
+            continue
+        # Page number prefixing a section line ("-2- 一、選擇題…").
+        line = re.sub(r"^\s*-\s*\d{1,2}\s*-\s*(?=[一二三四五六七八九十]+、)",
+                      "", line)
+        s = clean(line)
         m = FURNITURE_RE.search(line)
         if m:
             # A group announcement may share the header line
@@ -549,7 +635,7 @@ def split_options(body):
     seq = option_sequence(body)
     if len(seq) != 4:
         return clean(body), {}, [m.group(1) for m in seq]
-    question = restore_scripts(join_lines(body[:seq[0].start()]))
+    question = restore_scripts(join_lines(clean_leakage(body[:seq[0].start()])))
     options = {}
     for i, m in enumerate(seq):
         end = seq[i + 1].start() if i < 3 else len(body)
@@ -558,7 +644,7 @@ def split_options(body):
             raw = _strip_trailing_figure_labels(
                 raw, {k: v for k, v in options.items()})
         options[m.group(1)] = restore_scripts(
-            clean_option_tail(join_lines(raw)))
+            clean_option_tail(join_lines(clean_leakage(raw))))
     return question, options, list(options)
 
 
@@ -687,6 +773,86 @@ def _is_garbled(q):
     _unit_opts = [o for o in _opts if re.fullmatch(
         r"\d+(?:\.\d+)?\s*[A-Za-zΩ°%]+", o)]
     if len(_rad_opts) >= 2 and len(_rad_opts) + len(_unit_opts) >= 3:
+        return True
+    # Figure/table label contamination after a paragraph break in an
+    # option (Gemini recheck 2026-12-16): "48\nx y" (112 math A Q4),
+    # "傾斜角將會減小\n① ②" (112 機械一 Q14), "提高電腦的運算能力\n
+    # / a b * 3 – 4 5" (112 工程管理二 Q32), "135 元\n52.1公尺
+    # 41公尺…" measurements (112 藝術二 Q15), 蒸餾/吸附 figure
+    # captions glued to (D) (113 化工一 Q26/Q31), next table text
+    # after (D) (114 國文 Q15), "側視圖乙區域甲區域電源" (114
+    # 工程管理一 Q48), chart labels + humidity axis (115 化工一
+    # Q50). The head may be a complete option, but which part is
+    # option vs figure is not reliably separable, so crop.
+    for opt in q.get("options", {}).values():
+        if "\n" not in opt:
+            continue
+        head, tail = opt.split("\n", 1)
+        tail = clean(tail)
+        if not clean(head) or not tail:
+            continue
+        tokens = tail.split()
+        label_like = (
+            all(len(tok) <= 3 for tok in tokens)
+            or re.fullmatch(r"[①-⑳、，,\s]+", tail)
+            or len(re.findall(r"\d+(?:\.\d+)?\s*(?:公尺|公分|cm|mm|m)\b",
+                              tail)) >= 3
+            or re.search(r"(?:側視圖|俯視圖|前視圖|剖面圖|區域|電源|"
+                         r"電極|熱流體|冷流體|絕對濕度|百分濕度|"
+                         r"常見特徵|特徵例句)", tail)
+            or (not re.search(r"[。？！]", tail)
+                and len(tail) >= 8
+                and len(clean(head)) >= 6)
+        )
+        if label_like:
+            return True
+    # Circled-combination options with figure text glued on:
+    # "②、③ 臺灣人喜歡吃飯的原因" (112 國文 Q38, right-side chart
+    # labels merged into B/C/D). Pure combinations "①、④" are fine.
+    _combo = [clean(v) for v in q.get("options", {}).values()
+              if re.match(r"^[①-⑳]\s*[、，,]\s*[①-⑳]", clean(v))]
+    if len(_combo) >= 2 and any(
+            re.search(r"^[①-⑳]\s*[、，,]\s*[①-⑳]\s*\S", o)
+            for o in _combo):
+        return True
+    # Flowchart options with glued CamelCase step names:
+    # "CustomerRequests PreparationProject RecruitmentTranslator…"
+    # (114 外語英語二 Q20). Real English options have spaces.
+    for opt in q.get("options", {}).values():
+        if len(re.findall(r"[a-z][A-Z]", opt)) >= 3:
+            return True
+    # Dialogue options where (D) absorbs the following dialogue line
+    # (115 國文 Q10: speaker-name options, D continues "這詩真豪邁…").
+    if "對話" in stem and any("\n" in v for v in
+                              q.get("options", {}).values()):
+        return True
+    # Circuit-label fragments in stem/options: "…接法?\nVR2 VR 場",
+    # options "電源端VR1 繞 場繞組組\nVR 場" (114 電機二 Q9).
+    if re.search(r"\bVR\d?\b", text) and "電源端" in text:
+        return True
+    # Stem figure-layout tails: label rows after a paragraph break
+    # ("…研判應是:…\n甲 乙\n梅 富士松\n菊水仙" 112 國文 Q21;
+    # "…彎曲力矩?\n條件甲 條件乙\n條件丙 條件丁" 114 土木一 Q3;
+    # fishbone placeholders "{}、〔〕…\n① ①-1 ② ②-1" 113 國文
+    # Q10). The figure itself carries the meaning, so crop.
+    qstem = q.get("question", "")
+    if "\n" in qstem:
+        for seg in qstem.split("\n")[1:]:
+            tail = clean(seg)
+            if tail and not re.search(r"[。？！]", tail) and (
+                    re.fullmatch(r"(?:條件[甲乙丙丁]\s*){1,}", tail)
+                    or re.fullmatch(r"[甲乙丙丁]\s+[甲乙丙丁]", tail)
+                    or re.fullmatch(r"(?:[①-⑳](?:-\d)?\s*){2,}", tail)
+                    or (re.fullmatch(r"(?:[A-Za-z]{1,10}\s*){1,3}", tail)
+                        and re.search(r"圖|框|力系|流程", qstem))):
+                return True
+    if re.search(r"\{\s*\}|〔\s*〕", qstem) and "圖" in qstem:
+        return True
+    # Symbol-ratio layout flattened (113 日語二 Q2):
+    # ":オレンジ:みかん :グレープ:ぶどう" — the emoji/symbol
+    # placeholders are gone, leaving leading colons.
+    if re.search(r"(?:^|\n)\s*[:：][ァ-ヶー]+[:：]", qstem) \
+            or re.search(r"_{2,}[:：][ァ-ヶー]", qstem):
         return True
     # Duplicate options (whitespace-insensitive): extraction lost the
     # distinguishing part (fraction bar, exponent, sign, waveform).
@@ -861,13 +1027,13 @@ def parse_questions(pages, year, expected, text_key="text"):
                     after_d,
                 )
                 if split:
-                    trailing = restore_scripts(
-                        join_lines(after_d[split.start():]))
+                    trailing = restore_scripts(join_lines(clean_leakage(
+                        after_d[split.start():])))
                     options["D"] = restore_scripts(clean_option_tail(
-                        join_lines(after_d[:split.start()])))
+                        join_lines(clean_leakage(after_d[:split.start()]))))
         questions.append({
             "number": n,
-            "groupStem": restore_scripts(join_lines(pending_group)) if pending_group and (
+            "groupStem": restore_scripts(join_lines(clean_leakage(pending_group))) if pending_group and (
                 group_range is None or group_range[0] <= n <= group_range[1]) else "",
             "question": question,
             "options": options,
@@ -897,7 +1063,7 @@ def parse_practical(pages, year):
             body = re.split(r"【以下空白】", body)[0]
             questions.append({
                 "number": i + 1, "groupStem": "",
-                "question": restore_scripts(join_lines(body))[:6000],
+                "question": restore_scripts(join_lines(clean_leakage(body)))[:6000],
                 "options": {}, "answer": "", "_optionsFound": [],
                 "sourcePages": [],
                 "qualityFlags": ["practical_no_standard_answer",
@@ -1401,7 +1567,16 @@ def build_year(year, cache, jobs=8, image_cache=None):
                     or "參考數值" in q["question"]
                     or "log2 0.3010" in q["question"]
                     or "log3 0.4771" in q["question"])
+                # Empty options are worse than flagged-but-present
+                # text (114 外語英語二 Q20 flowchart: content-order
+                # extraction puts all step labels after (D), sorted
+                # extraction keeps them per option but garbled; both
+                # get a crop, the sorted text is still more useful).
+                empty_opts = sum(
+                    1 for q in qs for v in q.get("options", {}).values()
+                    if not v.strip())
                 score = (len(validate_exam(probe)) + contaminated * 10,
+                         empty_opts,
                          sum(1 for q in qs if q["qualityFlags"]))
                 variants.append((score, qs))
             questions = min(variants, key=lambda x: x[0])[1]

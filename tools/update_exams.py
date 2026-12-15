@@ -214,6 +214,39 @@ def strip_page_furniture(text, year):
 
 
 
+
+def _formula_drawing_spans(drawings, page_width):
+    """Radical signs and system braces drawn as vector paths.
+
+    In CAP math papers √ and { are not in the text layer at all:
+    115 math Q3 "若 √504 的最簡根式為 a√b" extracts as
+    "若 504 的最簡根式為 a b" and Q1's brace grouping
+    x+2y=5 / 2x-2y=1 vanishes, running the equations together.
+    A radical is a small filled check-like glyph (8 path items,
+    ~7-9pt wide, ~11-16pt tall in 104-115 CAP math) with the
+    vinculum stroke starting at its top-right corner; a brace is a
+    tall narrow filled glyph (~5pt wide, ~34pt tall, many items).
+    Record positions so affected questions get a crop image.
+    Returns (radical_spans, brace_spans)."""
+    strokes = [d["rect"] for d in drawings
+               if d["type"] == "s" and d["rect"].height <= 1.5
+               and 5 <= d["rect"].width <= 80]
+    radical_spans, brace_spans = [], []
+    for d in drawings:
+        if d["type"] not in ("f", "fs"):
+            continue
+        r = d["rect"]
+        span = {"x0": r.x0, "y0": r.y0,
+                "column": 0 if r.x0 < page_width / 2 else 1}
+        if 5 <= r.width <= 10 and 9 <= r.height <= 18                 and len(d["items"]) <= 10 and any(
+                    abs(s.y0 - r.y0) < 2 and abs(s.x0 - r.x1) < 3
+                    for s in strokes):
+            radical_spans.append(span)
+        elif 3 <= r.width <= 8 and 24 <= r.height <= 45                 and len(d["items"]) >= 10:
+            brace_spans.append(span)
+    return radical_spans, brace_spans
+
+
 def pdf_pages(path):
     doc = fitz.open(path)
     pages = []
@@ -253,8 +286,11 @@ def pdf_pages(path):
         # math(A) Q8: (A)2 (B)3/2 (C)1 (D)1/2 extracted as
         # A:"2 3" B:"2" C:"1 1" D:"2"). Record bar positions so
         # affected questions get a crop image.
+        drawings = page.get_drawings()
+        radical_spans, brace_spans = _formula_drawing_spans(
+            drawings, page.rect.width)
         fraction_spans = []
-        for d in page.get_drawings():
+        for d in drawings:
             r = d["rect"]
             if not (4 <= r.width <= 60 and r.height <= 1.5):
                 continue
@@ -277,9 +313,11 @@ def pdf_pages(path):
         pages.append({
             "number": i, "text": page.get_text("text"),
             "textSorted": page.get_text("text", sort=True),
-            "images": images, "drawings": len(page.get_drawings()),
+            "images": images, "drawings": len(drawings),
             "scriptSpans": script_spans,
             "fractionSpans": fraction_spans,
+            "radicalSpans": radical_spans,
+            "braceSpans": brace_spans,
         })
     return pages
 
@@ -463,6 +501,18 @@ def _is_garbled(q):
         return True  # variables displaced out: "( 2) ( 2) x y"
     if re.search(r"\(\s*\)\s*[fg]\s*[a-z]\b", stem):
         return True  # function displaced: "( ) f x" for f(x)
+    # Radical sign lost: it is a vector drawing, not text, in CAP
+    # math papers (115 math Q3: "若 √504 的最簡根式為 a√b" extracts
+    # as "若 504 的最簡根式為 a b"). A 根式 question with no √
+    # anywhere in stem/options cannot be read as printed.
+    if "根式" in stem and "√" not in text:
+        return True
+    # System brace lost (also a drawing): the two equations run
+    # together (115 math Q1: "聯立方程式 x + 2y = 5 2x − 2y = 1"),
+    # or vanish entirely (110 math Q3). Papers where { extracts
+    # as text keep it and are not flagged by this rule.
+    if "聯立方程式" in stem and "{" not in stem:
+        return True
     # Duplicate options (whitespace-insensitive): extraction lost the
     # distinguishing part (fraction bar, exponent, sign, waveform).
     # Legitimately identical options are vanishingly rare, and a crop
@@ -821,6 +871,12 @@ def flag_script_questions(pdf_path, pages, questions):
         for s in p.get("fractionSpans", []):
             spans.append(((p["number"] - 1, s["column"], round(s["y0"], 1)),
                           "fraction_crop_likely"))
+        for s in p.get("radicalSpans", []):
+            spans.append(((p["number"] - 1, s["column"], round(s["y0"], 1)),
+                          "radical_crop_likely"))
+        for s in p.get("braceSpans", []):
+            spans.append(((p["number"] - 1, s["column"], round(s["y0"], 1)),
+                          "brace_crop_likely"))
     newly = 0
     for q in questions:
         if q["number"] not in bounds:

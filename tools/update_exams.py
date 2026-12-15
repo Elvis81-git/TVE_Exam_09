@@ -24,6 +24,7 @@ import urllib.request
 from pathlib import Path
 
 import fitz  # PyMuPDF
+from PIL import Image, ImageChops
 
 BASE = "https://web1.tcte.edu.tw/EXAM/{year}_4y/"
 UA = {"User-Agent": "TVE-Exam-Automation/1.0 (school practice site updater)"}
@@ -223,7 +224,8 @@ def quality_flags(q, page_meta):
         q.get("groupStem", ""), q.get("question", ""),
         " ".join(q.get("options", {}).values()),
     ])
-    if any(w in text for w in FIGURE_WORDS):
+    if any(w in text for w in FIGURE_WORDS) or re.search(
+            r"[圖表]\s*[（(]\s*[一二三四五六七八九十\d]", text):
         flags.append("figure_or_table_reference")
     if any(not v.strip() for v in q.get("options", {}).values()):
         flags.append("empty_option_text_image_likely")
@@ -254,7 +256,7 @@ def parse_questions(pages, year, expected, text_key="text"):
     # Math papers print a numbered reference-formula list before Q1.
     ref = full.find("參考公式")
     if ref >= 0:
-        ones = [m.start() for m in re.finditer(r"(?m)^\s*1\s*[.．、]\s*", full[ref:])]
+        ones = [m.start() for m in re.finditer(r"(?m)^\s*1\s*[.．、](?!\d)\s*", full[ref:])]
         if len(ones) >= 2:
             full = full[:ref] + "\n" + full[ref + ones[1]:]
 
@@ -391,7 +393,330 @@ def download(url, dest):
     return dest
 
 
-def build_year(year, cache, jobs=8):
+# ---------------------------------------------------------------------------
+# Question crop images
+#
+# Flagged questions (figure/table/formula/image options) are rendered from
+# the official PDF as WebP crops so students see the figure inline instead
+# of downloading the PDF. Embedded-image extraction is not viable: circuit
+# diagrams, tables and math figures are vector drawings, not image XObjects.
+# Question markers are located by PDF text coordinates and verified against
+# the parsed stem text; sourcePages alone is unreliable (off by one on some
+# math papers). A crop failure never blocks publishing: the question simply
+# keeps the official-PDF hint and the failure is listed in the report.
+# ---------------------------------------------------------------------------
+
+CROP_DPI = 160
+CROP_QUALITY = 78
+CROP_MARGIN_X = 40        # pt inset from each page edge
+CROP_TOP = 42             # pt skipped at page top (header furniture)
+CROP_BOTTOM = 42          # pt skipped at page bottom (footer furniture)
+GROUP_MARKER_RE = re.compile(
+    r"第\s*(\d{1,2})\s*[-－~～至]\s*(\d{1,2})\s*題")
+GROUP_WORDS = ("題組", "閱讀", "依據", "請閱讀", "下文", "文章", "克漏字",
+               "文意選填", "段落重組", "▲", "●", "短文", "下表", "下圖")
+PRACTICAL_MARKER_RE = re.compile(r"^\s*第([一二])題\s*[:：]")
+
+
+def _norm_match(text):
+    return re.sub(r"[^0-9A-Za-z\u4e00-\u9fff]", "", clean(text or ""))
+
+
+def _stem_overlap(candidate_text, stem):
+    """Fraction of the stem's first bigrams present in candidate text."""
+    a, b = _norm_match(candidate_text), _norm_match(stem)[:40]
+    if len(b) < 4 or not a:
+        return 0.0
+    grams = {b[i:i + 2] for i in range(len(b) - 1)}
+    return sum(1 for g in grams if g in a) / len(grams)
+
+
+def pdf_lines(doc, first_page=1):
+    """Text lines with coordinates, from page 2 on (page 1 is the cover)."""
+    lines = []
+    for pno in range(first_page, len(doc)):
+        page = doc[pno]
+        width = page.rect.width
+        for block in page.get_text("dict")["blocks"]:
+            if block.get("type") != 0:
+                continue
+            for line in block["lines"]:
+                text = "".join(s["text"] for s in line["spans"])
+                if not clean(text):
+                    continue
+                x0, y0, x1, y1 = line["bbox"]
+                lines.append({
+                    "page": pno, "x0": x0, "y0": y0, "x1": x1, "y1": y1,
+                    "text": text, "pageWidth": width,
+                    "pageHeight": page.rect.height,
+                    "column": 0 if x0 < width / 2 else 1,
+                })
+    lines.sort(key=lambda l: (l["page"], l["column"], l["y0"], l["x0"]))
+    for i, line in enumerate(lines):
+        line["order"] = i
+        line["key"] = (line["page"], line["column"], round(line["y0"], 1))
+    return lines
+
+
+def _following_text(lines, idx, count=3):
+    return " ".join(l["text"] for l in lines[idx:idx + count])
+
+
+def find_question_markers(lines, questions, practical=False):
+    """Locate each question-number line; returns {number: line}."""
+    candidates = {}
+    for i, line in enumerate(lines):
+        if practical:
+            m = PRACTICAL_MARKER_RE.match(line["text"])
+            if m:
+                n = {"一": 1, "二": 2}[m.group(1)]
+                candidates.setdefault(n, []).append((i, line, line["text"]))
+            continue
+        m = re.match(r"\s*(\d{1,2})\s*[.．、]\s*(.*)", line["text"])
+        if not m:
+            continue
+        # Question numbers sit at the left margin of a column.
+        if not (line["x0"] < 140 or 260 < line["x0"] < 400):
+            continue
+        candidates.setdefault(int(m.group(1)), []).append(
+            (i, line, m.group(2)))
+    markers, prev_key = {}, (-1, 0, 0.0)
+    for q in sorted(questions, key=lambda x: x["number"]):
+        n = q["number"]
+        options = []
+        for i, line, rest in candidates.get(n, []):
+            if line["key"] <= prev_key:
+                continue
+            score = _stem_overlap(
+                rest + " " + _following_text(lines, i + 1, 2),
+                q.get("question", ""))
+            pages = q.get("sourcePages") or []
+            if line["page"] + 1 in pages:
+                score += 0.5
+            elif any(abs(line["page"] + 1 - p) == 1 for p in pages):
+                score += 0.25
+            options.append((score, line))
+        if not options:
+            continue
+        chosen = next((l for s, l in options if s >= 0.6), None)
+        if chosen is None:
+            chosen = max(options, key=lambda x: x[0])[1]
+        markers[n] = chosen
+        prev_key = chosen["key"]
+    return markers
+
+
+def find_group_markers(lines):
+    """Lines announcing a question group, e.g. 閱讀下文，回答第47-48題."""
+    out = []
+    for line in lines:
+        m = GROUP_MARKER_RE.search(line["text"])
+        if m and any(w in line["text"] for w in GROUP_WORDS):
+            out.append({"start": int(m.group(1)), "end": int(m.group(2)),
+                        "line": line})
+    return out
+
+
+def _segment_parts(doc, start, end):
+    """(page, y0, y1) slices from start marker to end marker (exclusive).
+
+    start/end are line dicts or None (doc start of questions / doc end).
+    Full-width crops are used, which stays safe on two-column papers.
+    """
+    last = len(doc) - 1
+    if start is None:
+        sp, sy = 1, CROP_TOP
+    else:
+        sp, sy = start["page"], max(CROP_TOP - 10, start["y0"] - 3)
+    if end is None:
+        ep, ey = last, doc[last].rect.height - CROP_BOTTOM
+    else:
+        ep, ey = end["page"], end["y0"] - 4
+    if ep < sp or (ep == sp and ey <= sy):
+        # Two-column wrap or bad boundary: take to the page bottom.
+        ep, ey = sp, doc[sp].rect.height - CROP_BOTTOM
+    parts = []
+    for p in range(sp, ep + 1):
+        h = doc[p].rect.height
+        y0 = sy if p == sp else CROP_TOP
+        y1 = ey if p == ep else h - CROP_BOTTOM
+        if y1 - y0 >= 18:
+            parts.append((p, y0, y1))
+    return parts
+
+
+def render_crop(doc, parts, dest):
+    """Render segment slices, stitch vertically, trim, save WebP."""
+    if not parts or sum(y1 - y0 for _, y0, y1 in parts) > 2600:
+        return False
+    zoom = CROP_DPI / 72.0
+    images = []
+    for pno, y0, y1 in parts:
+        page = doc[pno]
+        clip = fitz.Rect(CROP_MARGIN_X, y0,
+                         page.rect.width - CROP_MARGIN_X, y1)
+        pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip)
+        images.append(Image.frombytes(
+            "RGB", (pix.width, pix.height), pix.samples))
+    width = max(im.width for im in images)
+    canvas = Image.new("RGB", (width, sum(im.height for im in images)),
+                       "white")
+    y = 0
+    for im in images:
+        canvas.paste(im, (0, y))
+        y += im.height
+    # Trim surrounding white, keep a small pad.
+    gray = canvas.convert("L").point(lambda v: 0 if v > 248 else 255)
+    bbox = gray.getbbox()
+    if not bbox:
+        return False
+    pad = 12
+    bbox = (max(0, bbox[0] - pad), max(0, bbox[1] - pad),
+            min(canvas.width, bbox[2] + pad),
+            min(canvas.height, bbox[3] + pad))
+    canvas = canvas.crop(bbox)
+    if canvas.height < 40:
+        return False
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".part.webp")
+    canvas.save(tmp, "WEBP", quality=CROP_QUALITY, method=4)
+    tmp.replace(dest)
+    return True
+
+
+def _valid_image(path):
+    try:
+        if path.exists() and path.stat().st_size > 800:
+            with Image.open(path) as im:
+                im.verify()
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def generate_crops(pdf_path, exam, source_exam_id, image_cache):
+    """Crop flagged questions of one paper into image_cache.
+
+    Sets image/groupImage fields on questions. Returns (made, failures)
+    where failures is a list of human-readable strings. Shared papers are
+    generated once under the source exam id and referenced by all sharers.
+    """
+    questions = exam["questions"]
+    flagged = [q for q in questions if q.get("qualityFlags")]
+    made, failures = 0, []
+    doc = fitz.open(pdf_path)
+    try:
+        lines = pdf_lines(doc)
+        practical = exam["examType"] == "practical"
+        markers = find_question_markers(lines, questions, practical)
+        group_markers = find_group_markers(lines)
+        end_line = next((l for l in lines if "以下空白" in l["text"]),
+                        None)
+        boundaries = sorted(
+            [l for l in markers.values()]
+            + [g["line"] for g in group_markers]
+            + ([end_line] if end_line else []),
+            key=lambda l: l["key"])
+
+        def next_boundary(line):
+            return next((b for b in boundaries if b["key"] > line["key"]),
+                        None)
+
+        out_dir = image_cache / source_exam_id
+        rel_dir = f"data/images/{source_exam_id}"
+
+        # Reference-formula box (math A/B/C; generic detection): crop as
+        # an exam-level image students can open during the exam, like the
+        # printed paper. Q1's own crop starts at Q1, below the box.
+        ref_words = ("參考公式", "公式表", "常數表", "週期表")
+        ref_candidates = [
+            l for l in pdf_lines(doc, first_page=0)
+            if l["page"] <= 1 and any(w in l["text"] for w in ref_words)
+            and (1 not in markers or l["key"] < markers[1]["key"])]
+        # Prefer the box heading on page 2 over cover-page mentions
+        # ("試題本內附有參考公式...") on page 1.
+        ref_line = next((l for l in ref_candidates if l["page"] >= 1),
+                        ref_candidates[0] if ref_candidates else None)
+        if ref_line is not None and 1 in markers:
+            dest = out_dir / "reference.webp"
+            ok = _valid_image(dest) or render_crop(
+                doc, _segment_parts(doc, ref_line, markers[1]), dest)
+            if ok:
+                exam["referenceImage"] = f"{rel_dir}/reference.webp"
+                made += 1
+            else:
+                failures.append(f"{exam['id']}: reference crop failed")
+        if not flagged:
+            return made, failures
+
+        # Group-stem figures: one shared crop per group.
+        groups = {}
+        for q in questions:
+            stem = q.get("groupStem") or ""
+            if stem and any(w in stem for w in FIGURE_WORDS):
+                groups.setdefault(stem, []).append(q["number"])
+        for stem, nums in groups.items():
+            first, last_n = min(nums), max(nums)
+            name = f"group{first}-{last_n}.webp"
+            dest = out_dir / name
+            gm = next((g for g in group_markers
+                       if g["start"] <= first and g["end"] >= last_n
+                       and (first not in markers
+                            or g["line"]["key"] < markers[first]["key"])),
+                      None)
+            ok = _valid_image(dest)
+            if not ok:
+                if gm is not None and first in markers:
+                    ok = render_crop(
+                        doc,
+                        _segment_parts(doc, gm["line"], markers[first]),
+                        dest)
+                elif first == 1 and first in markers:
+                    ok = render_crop(
+                        doc, _segment_parts(doc, None, markers[first]),
+                        dest)
+            if ok:
+                made += 1
+                for q in questions:
+                    if q["number"] in nums:
+                        q["groupImage"] = f"{rel_dir}/{name}"
+            else:
+                failures.append(
+                    f"{exam['id']} group {first}-{last_n}: "
+                    "group figure not located")
+
+        for q in flagged:
+            n = q["number"]
+            name = f"q{n}.webp"
+            dest = out_dir / name
+            if _valid_image(dest):
+                q["image"] = f"{rel_dir}/{name}"
+                made += 1
+                continue
+            marker = markers.get(n)
+            if marker is None:
+                failures.append(f"{exam['id']} Q{n}: marker not located")
+                continue
+            try:
+                ok = render_crop(
+                    doc,
+                    _segment_parts(doc, marker, next_boundary(marker)),
+                    dest)
+            except Exception as e:  # never block publishing on a crop
+                ok = False
+                failures.append(f"{exam['id']} Q{n}: render error {e}")
+            if ok:
+                q["image"] = f"{rel_dir}/{name}"
+                made += 1
+            else:
+                failures.append(f"{exam['id']} Q{n}: crop rejected")
+    finally:
+        doc.close()
+    return made, failures
+
+
+def build_year(year, cache, jobs=8, image_cache=None):
     links = discover(year)
     papers = expected_papers()
     tasks, missing = {}, []
@@ -418,7 +743,9 @@ def build_year(year, cache, jobs=8):
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as ex:
         paths = dict(ex.map(one, sorted(downloads.items())))
-    exams, failures = [], []
+    exams, failures, image_failures = [], [], []
+    image_cache = image_cache or (cache / "images")
+    done_sources = set()
     for cat, subj, short, full in papers:
         exam_name, ans_name = tasks[(cat, subj)]
         pages = pdf_pages(paths[exam_name])
@@ -440,7 +767,13 @@ def build_year(year, cache, jobs=8):
                     q["qualityFlags"] = quality_flags(q, page_meta)
                 probe = {"examType": "multiple_choice",
                          "expectedQuestions": expected, "questions": qs}
-                score = (len(validate_exam(probe)),
+                contaminated = sum(
+                    1 for q in qs[:1]
+                    if "參考公式" in q["question"]
+                    or "參考數值" in q["question"]
+                    or "log2 0.3010" in q["question"]
+                    or "log3 0.4771" in q["question"])
+                score = (len(validate_exam(probe)) + contaminated * 10,
                          sum(1 for q in qs if q["qualityFlags"]))
                 variants.append((score, qs))
             questions = min(variants, key=lambda x: x[0])[1]
@@ -471,8 +804,21 @@ def build_year(year, cache, jobs=8):
         }
         if problems:
             failures.append({"id": exam["id"], "problems": problems})
+        # Crop images for flagged questions. Failures are reported but
+        # never block publishing; the PDF hint remains as fallback.
+        scat, ssubj = source_key(cat, subj)
+        source_id = f"{year}-4y-{scat}-{ssubj}"
+        try:
+            made, crop_failures = generate_crops(
+                paths[exam_name], exam, source_id, image_cache)
+        except Exception as e:
+            made, crop_failures = 0, [f"{exam['id']}: crop error {e}"]
+        if source_id not in done_sources:
+            exam["validation"]["cropImages"] = made
+            image_failures.extend(crop_failures)
+            done_sources.add(source_id)
         exams.append(exam)
-    return exams, failures
+    return exams, failures, image_failures
 
 
 def public_exam(exam):
@@ -482,7 +828,7 @@ def public_exam(exam):
     return out
 
 
-def write_output(root, years_data, keep_years=4):
+def write_output(root, years_data, keep_years=4, image_cache=None):
     years = sorted(years_data)[-keep_years:]
     staging = root / ".staging-data"
     if staging.exists():
@@ -510,6 +856,27 @@ def write_output(root, years_data, keep_years=4):
                 "flaggedQuestions": exam["validation"]["flaggedQuestions"],
                 "path": rel,
             })
+    # Crop images: preserve existing ones (years not rebuilt this run),
+    # overlay freshly generated ones, drop years no longer retained.
+    staging_images = staging / "images"
+    existing_images = root / "data" / "images"
+    if existing_images.exists():
+        shutil.copytree(existing_images, staging_images)
+    if image_cache and Path(image_cache).exists():
+        for src_dir in sorted(Path(image_cache).iterdir()):
+            if not src_dir.is_dir():
+                continue
+            if src_dir.name.split("-")[0] not in {str(y) for y in years}:
+                continue
+            dest_dir = staging_images / src_dir.name
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            for img in src_dir.glob("*.webp"):
+                shutil.copyfile(img, dest_dir / img.name)
+    if staging_images.exists():
+        keep = {str(y) for y in years}
+        for d in staging_images.iterdir():
+            if d.is_dir() and d.name.split("-")[0] not in keep:
+                shutil.rmtree(d)
     manifest = {
         "generatedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
         "source": "https://web1.tcte.edu.tw/EXAM/{year}_4y/",
@@ -597,18 +964,24 @@ def main(argv=None):
             print(y, len(discover(y)), "official download links")
         return 0
     existing = load_existing_years(root)
-    results, all_failures = {}, []
+    results, all_failures, all_image_failures = {}, [], []
     for year in years:
         print(f"Building {year} ...", flush=True)
-        exams, failures = build_year(year, cache)
+        exams, failures, image_failures = build_year(
+            year, cache, image_cache=cache / "images")
         results[year] = exams
         all_failures.extend(failures)
+        all_image_failures.extend(image_failures)
+        print(f"  crop images: "
+              f"{sum(e['validation'].get('cropImages', 0) for e in exams)}, "
+              f"{len(image_failures)} crop failures")
         print(f"  {len(exams)} exams, "
               f"{sum(e['totalQuestions'] for e in exams)} questions, "
               f"{len(failures)} validation failures")
     report = {
         "generatedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
         "yearsBuilt": years, "failures": all_failures,
+        "imageFailures": all_image_failures,
         "exams": [
             {"id": e["id"], "questions": e["totalQuestions"],
              "expected": e.get("expectedQuestions"),
@@ -630,7 +1003,8 @@ def main(argv=None):
         return 2
     merged = dict(existing)
     merged.update(results)
-    manifest = write_output(root, merged, keep_years=args.keep_years)
+    manifest = write_output(root, merged, keep_years=args.keep_years,
+                            image_cache=cache / "images")
     print(f"Published years {manifest['years']}: "
           f"{len(manifest['exams'])} exams")
     return 0

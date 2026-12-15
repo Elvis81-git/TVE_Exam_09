@@ -21,10 +21,5 @@
     "practical_no_standard_answer": 8
   },
   "problems": [],
-  "legacy09Regression": {
-    "answersCompared": 400,
-    "same": 400,
-    "different": 0,
-    "examples": []
-  }
+  "legacy09Regression": null
 }

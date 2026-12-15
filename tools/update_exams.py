@@ -168,6 +168,143 @@ def join_lines(text):
     return "\n".join(parts)
 
 
+def clean_option_tail(text):
+    """Cut page furniture / next-group leakage from an option's tail.
+
+    The last option on a page frequently absorbs the page header,
+    page number, or the following question group's announcement
+    (audit 2026-12-15: ~395 page-number tails like "soft\\n- 3-",
+    ~90 header/group leaks like "儲值卡支付\\n113 年四技商業與管理群…
+    專業科目(一) ▲ 閱讀下文,回答第18-19 題…"). Only unambiguous
+    markers are cut; legitimate option content is left alone."""
+    t = text or ""
+    for pat in (
+        r"▲\s*(?:閱讀|根據|依據|請|下文|下列|回答)",
+        r"(?:閱讀下文|閱讀下列|依據下文|依據下列|請閱讀)\s*[，,、]?\s*回答第\s*\d+",
+        # Page header only ("113 年四技商業與管理群…專業科目(一)"),
+        # not a legitimate mention of an exam year.
+        r"\d{3}\s*年四技(?=[\u4e00-\u9fff、，,A-Za-z()（）\s]{0,40}"
+        r"(?:專業科目|共同科目))",
+        r"公告試題僅供參考",
+        r"共\s*\d+\s*頁(?=\s*[\u4e00-\u9fffA-Za-z()（）\s]{0,15}"
+        r"(?:共同科目|專業科目|公告))",
+        r"\n\s*共\s*\d+\s*頁\s*$",
+        r"【以下空白】",
+        r"\n\s*(?:[IVX]{1,4}\s*[.．、]\s*)?"
+        r"(?:閱讀測驗|克漏字(?:測驗)?|文意選填|段落重組)\s*[:：]",
+        r"\n\s*第[一二三四五六七八九十\d]+部分\s*[:：]",
+    ):
+        m = re.search(pat, t)
+        if m:
+            t = t[:m.start()]
+    # Header leak without the year: "…支付 商業與管理群、外語群英語類、
+    # 外語群日語類 專業科目(一) -4-". Cut at the first category name in
+    # the final segment (after the last sentence end / newline).
+    m = re.search(r"專業科目\s*[（(][一二][）)]", t)
+    if m and re.fullmatch(
+            r"\s*(?:-\s*\d+\s*-?)?\s*(?:▲.*)?", t[m.end():], re.S):
+        # Header at the tail; a mid-option mention of 專業科目(一)
+        # with real content after it is legitimate and kept.
+        head = t[:m.start()]
+        seg_start = max(head.rfind("\n"), head.rfind("。"),
+                        head.rfind("？"), head.rfind("！")) + 1
+        seg = head[seg_start:]
+        starts = [seg.find(name) for name in CATEGORIES.values()
+                  if name != "共同科目" and seg.find(name) >= 0]
+        if starts:
+            t = head[:seg_start + min(starts)]
+        elif re.search(r"(?:群|類)[、，,\s]*$", head.rstrip()):
+            # Category list we do not know verbatim: drop the trailing
+            # 群/類 list that directly precedes 專業科目.
+            t = re.sub(r"[\u4e00-\u9fff、，,\s]{2,40}(?:群|類)[、，,\s]*$",
+                       "", head.rstrip())
+        else:
+            t = head
+    # Trailing "… 共同科目" header (year already cut above when present).
+    t = re.sub(r"[\s\n]+[\u4e00-\u9fffA-Za-z()（）]{1,15}\s*共同科目"
+               r"\s*(?:-\s*\d+\s*-?)?\s*$", "", t)
+    # Page-number tails: "- 3-", "-4-", "- 12".
+    t = re.sub(r"[\s\n]*-\s*\d{1,2}\s*-\s*$", "", t)
+    t = re.sub(r"\n\s*-\s*\d{1,2}\s*$", "", t)
+    return t.strip(" \n")
+
+
+# --- Rule-based super/subscript restoration -------------------------------
+# Extraction flattens exponents/indices ("8.4 × 10 13", "m- 2", "CO2",
+# "log 10 ( x )", "27t 2"). The frontend already renders <sup>/<sub>,
+# so restore only high-confidence patterns; ambiguous cases stay
+# flagged for crop images instead (see _is_garbled).
+_ELEMENTS = {
+    "H", "He", "Li", "Be", "B", "C", "N", "O", "F", "Ne", "Na", "Mg",
+    "Al", "Si", "P", "S", "Cl", "Ar", "K", "Ca", "Cr", "Mn", "Fe",
+    "Co", "Ni", "Cu", "Zn", "Br", "Ag", "Sn", "I", "Ba", "Pt", "Au",
+    "Hg", "Pb",
+}
+_CHEM_BLACKLIST = {"B2B", "B2C", "C2C", "O2O", "P2P"}
+
+
+def _chem_token_sub(m):
+    token = m.group(0)
+    if token in _CHEM_BLACKLIST:
+        return token
+    parts = re.findall(r"[A-Z][a-z]?|\d+", token)
+    if "".join(parts) != token:
+        return token
+    elems = [p for p in parts if not p.isdigit()]
+    if len(elems) < 2 or not any(p.isdigit() for p in parts):
+        return token
+    if any(e not in _ELEMENTS for e in elems):
+        return token
+    return re.sub(r"([A-Za-z])(\d+)", r"\1<sub>\2</sub>", token)
+
+
+def restore_scripts(text):
+    """Restore flattened super/subscripts as <sup>/<sub> (conservative)."""
+    t = text or ""
+    if not t:
+        return t
+    # Scientific notation: × 10 13 / × 10– 7 (minus is the exponent sign).
+    t = re.sub(r"(×\s*10)\s*[-–−]\s*(\d{1,2})(?!\d)",
+               r"\1<sup>-\2</sup>", t)
+    t = re.sub(r"(×\s*10)\s+(\d{1,2})"
+               r"(?=\s*(?:[，。,;；)）]|$|[\u4e00-\u9fff]"
+               r"|(?:ppb|ppm|kgf|kg|cm|mm|km|mol|Pa|m|L|W|J|g)\b))",
+               r"\1<sup>\2</sup>", t)
+    # Standalone 10–7 before a CJK unit (en-dash is not a range here).
+    t = re.sub(r"\b10\s*[–−]\s*(\d{1,2})(?=\s*[\u4e00-\u9fff])",
+               r"10<sup>-\1</sup>", t)
+    # Unit negative exponents after a middle dot: W · m- 2 · °C - 1,
+    # g · cm-3, kg ∙ m–3. The dot requirement keeps variable
+    # subtraction like "m - 2" untouched.
+    t = re.sub(r"°C\s*[-–−]\s*1\b", "°C<sup>-1</sup>", t)
+    t = re.sub(r"([·∙・]\s*)(cm|mm|km|mol|kg|m|g|s|h|W|J|Pa|K|L)"
+               r"\s*[-–−]\s*([123])\b", r"\1\2<sup>-\3</sup>", t)
+    # Area/volume: "100 m 2" (number + unit + bare 2/3 before CJK/end).
+    t = re.sub(r"(\d+(?:\.\d+)?\s*)(cm|mm|km|m)\s+([23])"
+               r"(?=\s*(?:[，。,;；)）]|$|[\u4e00-\u9fff]))",
+               r"\1\2<sup>\3</sup>", t)
+    # log base: log 10 ( x ) -> log<sub>10</sub>( x )
+    t = re.sub(r"\blog\s+(2|3|5|10)\s*\(", r"log<sub>\1</sub>(", t)
+    # Chemical formulas, spaced first: C 3 H 8 / C 2 H 6 / CH 4 / CO 2.
+    def _spaced_pair(m):
+        e1, n1, e2, n2 = m.groups()
+        if e1 in _ELEMENTS and e2 in _ELEMENTS:
+            return f"{e1}<sub>{n1}</sub>{e2}<sub>{n2}</sub>"
+        return m.group(0)
+    t = re.sub(r"\b([A-Z][a-z]?)\s+(\d{1,2})\s+([A-Z][a-z]?)\s+(\d{1,2})\b",
+               _spaced_pair, t)
+    t = re.sub(r"\b(CH|CO|NH|SO|NO)\s+(\d)\b", r"\1<sub>\2</sub>", t)
+    t = re.sub(r"\bH\s+2\s+(O|S)\b", r"H<sub>2</sub>\1", t)
+    # Chemical formulas, compact: CO2, H2SO4, C8H18 (validated elements).
+    t = re.sub(r"\b(?:[A-Z][a-z]?\d*){2,}\b", _chem_token_sub, t)
+    # Single-element diatomic formulas.
+    t = re.sub(r"\b(H|O|N|F|Cl|Br|I)(2)\b", r"\1<sub>\2</sub>", t)
+    # Coefficient + variable power: 27t 2 + 52t -> 27t<sup>2</sup> + 52t.
+    t = re.sub(r"\b(\d+)([a-z])\s+([2-9])(?=\s*[+\-−=,，。])",
+               r"\1\2<sup>\3</sup>", t)
+    return t
+
+
 # Page header/footer furniture. Extraction often merges furniture into the
 # last option of a page (e.g. "...(D) 1/2 115年四技數學(A)共同科目" or
 # "國文 共同科目 共12頁 公告試題僅供參考"), so cut from the marker onward
@@ -200,7 +337,17 @@ def strip_page_furniture(text, year):
             continue
         m = FURNITURE_RE.search(line)
         if m:
+            # A group announcement may share the header line
+            # ("113 年四技…專業科目(一) ▲ 閱讀下文,回答第18-19 題"):
+            # keep it, or the passage glues onto the previous (D).
+            g = re.search(
+                r"▲\s*(?:閱讀|根據|依據|請|下文|下列|回答).*"
+                r"|(?:閱讀下文|閱讀下列|依據下文|依據下列|請閱讀)"
+                r"\s*[，,、]?\s*回答第.*", line[m.start():])
             line = line[:m.start()].rstrip(" \t-–—")
+            if g:
+                line = (line + "\n" + g.group(0)) if clean(line) \
+                    else g.group(0)
             if not clean(line):
                 continue
             s = clean(line)
@@ -209,6 +356,17 @@ def strip_page_furniture(text, year):
         if re.fullmatch(r"[\u4e00-\u9fffA-Za-z()（）]{1,20}\s*"
                         r"(共同科目|專業科目\s*[（(][一二][）)])", s):
             continue
+        # Category header line, e.g. "商業與管理群、外語群英語類、
+        # 外語群日語類 專業科目(一) -4-" (longer than the pattern above,
+        # and merged option text before it must be kept).
+        if re.search(r"專業科目\s*[（(][一二][）)]", s) \
+                and re.search(r"(?:群|類)", s) \
+                and "▲" not in s and "回答第" not in s:
+            kept = clean_option_tail(line)
+            if not clean(kept):
+                continue
+            line = kept
+            s = clean(line)
         lines.append(line)
     return "\n".join(lines)
 
@@ -391,7 +549,7 @@ def split_options(body):
     seq = option_sequence(body)
     if len(seq) != 4:
         return clean(body), {}, [m.group(1) for m in seq]
-    question = join_lines(body[:seq[0].start()])
+    question = restore_scripts(join_lines(body[:seq[0].start()]))
     options = {}
     for i, m in enumerate(seq):
         end = seq[i + 1].start() if i < 3 else len(body)
@@ -399,7 +557,8 @@ def split_options(body):
         if m.group(1) == "D":
             raw = _strip_trailing_figure_labels(
                 raw, {k: v for k, v in options.items()})
-        options[m.group(1)] = join_lines(raw)
+        options[m.group(1)] = restore_scripts(
+            clean_option_tail(join_lines(raw)))
     return question, options, list(options)
 
 
@@ -513,6 +672,22 @@ def _is_garbled(q):
     # as text keep it and are not flagged by this rule.
     if "聯立方程式" in stem and "{" not in stem:
         return True
+    # Radical lost before a trig function (114 資電類專業一 Q13:
+    # "50√2 sin(500t) V" extracts as "50 2 sin(500 )V t", options
+    # "5√2 A" as "5 2 A"). The √ is a drawing in these papers and
+    # the radical-span detection does not always attribute it.
+    if re.search(r"\d\s+\d\s*(?:sin|cos|tan)\s*\(", text):
+        return True
+    if re.search(r"(?:sin|cos|tan)\s*\(\s*\d+\s*\)\s*[A-Za-z]\s*[a-z]\b",
+                 stem):
+        return True
+    _opts = [clean(v) for v in q.get("options", {}).values()]
+    _rad_opts = [o for o in _opts if re.fullmatch(
+        r"\d+(?:\.\d+)?\s+\d+\s*[A-Za-zΩ°%]+", o)]
+    _unit_opts = [o for o in _opts if re.fullmatch(
+        r"\d+(?:\.\d+)?\s*[A-Za-zΩ°%]+", o)]
+    if len(_rad_opts) >= 2 and len(_rad_opts) + len(_unit_opts) >= 3:
+        return True
     # Duplicate options (whitespace-insensitive): extraction lost the
     # distinguishing part (fraction bar, exponent, sign, waveform).
     # Legitimately identical options are vanishingly rare, and a crop
@@ -538,6 +713,47 @@ def _is_garbled(q):
     return False
 
 
+_TABLE_HEADER_WORDS = (
+    "項目", "數量", "單價", "金額", "餘額", "資產", "信用貨幣",
+    "本位貨幣", "準貨幣", "經濟狀況", "公開市場操作", "法定準備率",
+    "重貼現率", "國內生產毛額", "國民所得", "個人所得", "廠商",
+    "市場佔有率", "平均成本", "利潤率", "產品訂價", "生產者",
+)
+
+
+def _table_flattened(q):
+    """Accounting/economics table flattened into running text.
+
+    These have no 表（X） marker for FIGURE_WORDS to catch (audit
+    2026-12-15: 11 in 09-2, e.g. 114 Q17 項目/數量/單價 inventory
+    table, 115 Q7 虛帳戶餘額如下所示 account list, 113 Q38 GDP
+    header row glued into one line). A crop image is the only
+    faithful presentation."""
+    stem = q.get("question", "")
+    if re.search(r"項目\s*數量\s*單價", stem):
+        return True
+    if re.search(r"項目.{0,20}國內生產毛額", stem):
+        return True
+    account_rows = len(re.findall(
+        r"[\u4e00-\u9fff]{2,10}\s*\$?\s*[\d,]{2,}", stem))
+    if re.search(r"(?:餘額如下|帳戶餘額|虛帳戶餘額)", stem) \
+            and account_rows >= 3:
+        return True
+    money_rows = len(re.findall(
+        r"[\u4e00-\u9fff]{2,10}\s*\$ ?[\d,]{3,}", stem))
+    if re.search(r"(?:如下所示|如下[:：])", stem) and "\n" in stem \
+            and money_rows >= 3:
+        return True
+    # Glued header row on its own line: "資產信用貨幣本位貨幣準貨幣",
+    # "經濟狀況公開市場操作法定準備率重貼現率".
+    for line in stem.splitlines()[1:]:
+        s = clean(line)
+        if re.fullmatch(r"[\u4e00-\u9fff]{8,32}", s) and sum(
+                w in s for w in _TABLE_HEADER_WORDS) >= 3:
+            return True
+    return False
+
+
 def quality_flags(q, page_meta):
     flags = []
     text = " ".join([
@@ -555,6 +771,8 @@ def quality_flags(q, page_meta):
         flags.append("replacement_character")
     if _is_garbled(q):
         flags.append("garbled_text_crop_likely")
+    if _table_flattened(q):
+        flags.append("table_crop_likely")
     symbols = sum(text.count(c) for c in "=<>≤≥√∫∑πθλΩαβγΔ±×÷")
     if symbols >= 3:
         flags.append("formula_heavy_check_original")
@@ -624,18 +842,32 @@ def parse_questions(pages, year, expected, text_key="text"):
             seq = option_sequence(segment)
             if len(seq) == 4:
                 after_d = segment[seq[3].end():]
+                # Next group's announcement often leaks into (D) with
+                # only a page header in between and no blank line
+                # (113 09-1 Q17: "…儲值卡支付\n113 年四技…專業科目(一)
+                # ▲ 閱讀下文,回答第18-19 題…"). Capture it as the
+                # pending group instead of leaving it in the option.
                 split = re.search(
+                    r"(?=(?:▲\s*(?:閱讀|根據|依據|請|下文|下列|回答)|"
+                    r"(?:閱讀下文|閱讀下列|依據下文|依據下列|請閱讀)"
+                    r"\s*[，,、]?\s*回答第\s*\d+|"
+                    r"(?:[IVX]{1,4}\s*[.．、]\s*)?"
+                    r"(?:閱讀測驗|克漏字(?:測驗)?|文意選填|段落重組)\s*[:：]))",
+                    after_d,
+                ) or re.search(
                     r"\n\s*\n\s*(?=(?:[一二三四五六七八九十]+[、.]|"
                     r"第[一二三四五六七八九十\d]+部分|題組|閱讀|依據|"
                     r"請閱讀|下文|下列文章|[ⅠⅡⅢⅣⅤ▲●]))",
                     after_d,
                 )
                 if split:
-                    trailing = clean(after_d[split.start():])
-                    options["D"] = join_lines(after_d[:split.start()])
+                    trailing = restore_scripts(
+                        join_lines(after_d[split.start():]))
+                    options["D"] = restore_scripts(clean_option_tail(
+                        join_lines(after_d[:split.start()])))
         questions.append({
             "number": n,
-            "groupStem": join_lines(pending_group) if pending_group and (
+            "groupStem": restore_scripts(join_lines(pending_group)) if pending_group and (
                 group_range is None or group_range[0] <= n <= group_range[1]) else "",
             "question": question,
             "options": options,
@@ -665,7 +897,7 @@ def parse_practical(pages, year):
             body = re.split(r"【以下空白】", body)[0]
             questions.append({
                 "number": i + 1, "groupStem": "",
-                "question": join_lines(body)[:6000],
+                "question": restore_scripts(join_lines(body))[:6000],
                 "options": {}, "answer": "", "_optionsFound": [],
                 "sourcePages": [],
                 "qualityFlags": ["practical_no_standard_answer",

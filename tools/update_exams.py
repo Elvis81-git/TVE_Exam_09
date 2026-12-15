@@ -244,6 +244,19 @@ def clean_option_tail(text):
         m = re.search(pat, t)
         if m:
             t = t[:m.start()]
+    # Next group's boxed poem/passage leaking into the last option
+    # (114 國文 Q23 D absorbed 〈詠月〉…〈對菊有感〉… from the
+    # following group's side box). A 〈title〉 followed by verse
+    # couplets is leakage only when a complete option already
+    # precedes it; an option that itself quotes a poem starts with
+    # the title (or an intro ending in ：「) and is kept, as are
+    # bare title mentions like 莊子〈庖丁解牛〉 with no verse after.
+    m = re.search(
+        r"[〈《][^〉》\n]{1,12}[〉》]\s*"
+        r"[\u4e00-\u9fff]{4,15}\s*[,，]\s*[\u4e00-\u9fff]{4,15}\s*[。．]", t)
+    if m and len(t[:m.start()].strip()) >= 8 \
+            and not t[:m.start()].rstrip().endswith((":", "：", "「", "『")):
+        t = t[:m.start()]
     # Header leak without the year: "…支付 商業與管理群、外語群英語類、
     # 外語群日語類 專業科目(一) -4-". Cut at the first category name in
     # the final segment (after the last sentence end / newline).

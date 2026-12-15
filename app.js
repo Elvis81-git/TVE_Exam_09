@@ -42,14 +42,34 @@ function escapeHtml(str) {
  * 安全渲染題目文字：跳脫 HTML 標籤（避免試題中的 <html>/<table> 程式碼被瀏覽器解析），
  * 但保留 <sub>/<sup> 與突顯 [圖表題，請參考原卷第 X 題] 提示。
  */
-function formatQuestionText(raw) {
+function formatQuestionText(raw, preserveLines = false) {
   let safe = escapeHtml(raw);
   safe = safe.replace(/&lt;(sub|sup)&gt;(.*?)&lt;\/\1&gt;/g, "<$1>$2</$1>");
   safe = safe.replace(
     /(\[圖表題，請參考原卷第\s*\d+\s*題\])/g,
     '<span class="figure-note">$1</span>'
   );
+  if (!preserveLines) {
+    // PDF extraction leaves a newline at every printed line break;
+    // fold single newlines mid-sentence into a space, keep blank
+    // lines as paragraph breaks. Group stems pass preserveLines so
+    // passage/list structure stays intact.
+    safe = safe
+      .replace(/\n{2,}/g, "\u0001")
+      .replace(/\n/g, " ")
+      .replace(/\u0001/g, "<br><br>");
+  }
   return safe;
+}
+
+/** Plain-text summary for the Sheet / history: <sup>13</sup> -> ^13. */
+function plainSummary(raw, maxLen = 120) {
+  const plain = String(raw ?? "")
+    .replace(/<sup>(.*?)<\/sup>/g, "^$1")
+    .replace(/<sub>(.*?)<\/sub>/g, "_$1")
+    .replace(/\s+/g, " ")
+    .trim();
+  return plain.slice(0, maxLen) + (plain.length > maxLen ? "..." : "");
 }
 
 function formatDuration(sec) {
@@ -485,7 +505,7 @@ function buildQuestionCardHtml(q, idx, showPager, opts = {}) {
   const hasCrop = Boolean(q.image);
   // 題組文字只在沒有題組裁圖時顯示（有圖時文字多為亂碼且與圖重複）。
   const groupHtml = q.groupStem && !q.groupImage
-    ? `<div class="group-stem-box">${formatQuestionText(q.groupStem)}</div>`
+    ? `<div class="group-stem-box">${formatQuestionText(q.groupStem, true)}</div>`
     : "";
 
   const optionsHtml = ["A", "B", "C", "D"].map((key) => {
@@ -632,7 +652,7 @@ async function handleSubmitExam() {
     } else {
       wrongList.push({
         number: q.number,
-        summary: q.question.replace(/\s+/g, " ").slice(0, 120) + (q.question.length > 120 ? "..." : ""),
+        summary: plainSummary(q.question),
         fullQuestion: q.question,
         groupStem: q.groupStem || "",
         options: q.options,
@@ -675,7 +695,7 @@ async function handleSubmitExam() {
           <div class="wrong-item-header">
             <span class="question-num-badge">第 ${w.number} 題</span>
           </div>
-          ${w.groupStem && !w.groupImage ? `<div class="group-stem-box">${formatQuestionText(w.groupStem)}</div>` : ""}
+          ${w.groupStem && !w.groupImage ? `<div class="group-stem-box">${formatQuestionText(w.groupStem, true)}</div>` : ""}
           ${questionImageHtml(w)}
           ${w.image ? "" : `<div class="question-stem" style="margin-bottom:0.5rem;">${formatQuestionText(w.fullQuestion)}</div>`}
           <div class="wrong-answers-row">

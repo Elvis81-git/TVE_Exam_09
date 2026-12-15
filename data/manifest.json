@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T13:25:54.750093+00:00",
+  "generatedAt": "2026-12-15T17:07:40.893891+00:00",
   "source": "https://web1.tcte.edu.tw/EXAM/{year}_4y/",
   "years": [
     "112",
@@ -105,7 +105,7 @@
       "subjectFullName": "國文科",
       "totalQuestions": 38,
       "examType": "multiple_choice",
-      "flaggedQuestions": 3,
+      "flaggedQuestions": 6,
       "path": "data/exams/112-4y-00-c.json"
     },
     {
@@ -175,7 +175,7 @@
       "subjectFullName": "專業科目(一)：機件原理、機械力學",
       "totalQuestions": 40,
       "examType": "multiple_choice",
-      "flaggedQuestions": 25,
+      "flaggedQuestions": 26,
       "path": "data/exams/112-4y-01-1.json"
     },
     {
@@ -189,7 +189,7 @@
       "subjectFullName": "專業科目(二)：機械製造、機械基礎實習、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 16,
+      "flaggedQuestions": 17,
       "path": "data/exams/112-4y-01-2.json"
     },
     {
@@ -315,7 +315,7 @@
       "subjectFullName": "專業科目(一)：基礎工程力學、材料與試驗",
       "totalQuestions": 40,
       "examType": "multiple_choice",
-      "flaggedQuestions": 25,
+      "flaggedQuestions": 26,
       "path": "data/exams/112-4y-06-1.json"
     },
     {
@@ -469,7 +469,7 @@
       "subjectFullName": "專業科目(二)：食品化學與分析、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 21,
+      "flaggedQuestions": 22,
       "path": "data/exams/112-4y-11-2.json"
     },
     {
@@ -581,7 +581,7 @@
       "subjectFullName": "專業科目(二)：英文閱讀與寫作(初階英文閱讀與",
       "totalQuestions": 30,
       "examType": "multiple_choice",
-      "flaggedQuestions": 2,
+      "flaggedQuestions": 3,
       "path": "data/exams/112-4y-15-2.json"
     },
     {
@@ -679,7 +679,7 @@
       "subjectFullName": "專業科目(一)：水產概要",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 3,
+      "flaggedQuestions": 5,
       "path": "data/exams/112-4y-19-1.json"
     },
     {
@@ -721,7 +721,7 @@
       "subjectFullName": "專業科目(二)：展演實務、音像藝術展演實務",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 26,
+      "flaggedQuestions": 27,
       "path": "data/exams/112-4y-20-2.json"
     },
     {
@@ -735,7 +735,7 @@
       "subjectFullName": "國文科",
       "totalQuestions": 38,
       "examType": "multiple_choice",
-      "flaggedQuestions": 6,
+      "flaggedQuestions": 10,
       "path": "data/exams/113-4y-00-c.json"
     },
     {
@@ -819,7 +819,7 @@
       "subjectFullName": "專業科目(二)：機械製造、機械基礎實習、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 19,
+      "flaggedQuestions": 21,
       "path": "data/exams/113-4y-01-2.json"
     },
     {
@@ -917,7 +917,7 @@
       "subjectFullName": "專業科目(一)：基礎化工、化工裝置",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 25,
+      "flaggedQuestions": 26,
       "path": "data/exams/113-4y-05-1.json"
     },
     {
@@ -1001,7 +1001,7 @@
       "subjectFullName": "專業科目(一)：物理(B)",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 27,
+      "flaggedQuestions": 28,
       "path": "data/exams/113-4y-08-1.json"
     },
     {
@@ -1085,7 +1085,7 @@
       "subjectFullName": "專業科目(一)：食品加工、食品加工實習",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 3,
+      "flaggedQuestions": 5,
       "path": "data/exams/113-4y-11-1.json"
     },
     {
@@ -1099,7 +1099,7 @@
       "subjectFullName": "專業科目(二)：食品化學與分析、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 19,
+      "flaggedQuestions": 20,
       "path": "data/exams/113-4y-11-2.json"
     },
     {
@@ -1211,7 +1211,7 @@
       "subjectFullName": "專業科目(二)：英文閱讀與寫作(初階英文閱讀與",
       "totalQuestions": 30,
       "examType": "multiple_choice",
-      "flaggedQuestions": 0,
+      "flaggedQuestions": 1,
       "path": "data/exams/113-4y-15-2.json"
     },
     {
@@ -1239,7 +1239,7 @@
       "subjectFullName": "專業科目(二)：日文閱讀與翻譯(日語文型練習、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 10,
+      "flaggedQuestions": 11,
       "path": "data/exams/113-4y-16-2.json"
     },
     {
@@ -1281,7 +1281,7 @@
       "subjectFullName": "專業科目(一)：船藝",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 20,
+      "flaggedQuestions": 21,
       "path": "data/exams/113-4y-18-1.json"
     },
     {
@@ -1365,7 +1365,7 @@
       "subjectFullName": "國文科",
       "totalQuestions": 38,
       "examType": "multiple_choice",
-      "flaggedQuestions": 4,
+      "flaggedQuestions": 8,
       "path": "data/exams/114-4y-00-c.json"
     },
     {
@@ -1449,7 +1449,7 @@
       "subjectFullName": "專業科目(二)：機械製造、機械基礎實習、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 23,
+      "flaggedQuestions": 31,
       "path": "data/exams/114-4y-01-2.json"
     },
     {
@@ -1463,7 +1463,7 @@
       "subjectFullName": "專業科目(一)：應用力學、引擎原理、",
       "totalQuestions": 40,
       "examType": "multiple_choice",
-      "flaggedQuestions": 20,
+      "flaggedQuestions": 22,
       "path": "data/exams/114-4y-02-1.json"
     },
     {
@@ -1477,7 +1477,7 @@
       "subjectFullName": "專業科目(二)：引擎實習、底盤實習、",
       "totalQuestions": 40,
       "examType": "multiple_choice",
-      "flaggedQuestions": 34,
+      "flaggedQuestions": 35,
       "path": "data/exams/114-4y-02-2.json"
     },
     {
@@ -1575,7 +1575,7 @@
       "subjectFullName": "專業科目(一)：基礎工程力學、材料與試驗",
       "totalQuestions": 40,
       "examType": "multiple_choice",
-      "flaggedQuestions": 25,
+      "flaggedQuestions": 26,
       "path": "data/exams/114-4y-06-1.json"
     },
     {
@@ -1659,7 +1659,7 @@
       "subjectFullName": "專業科目(一)：商業概論、數位科技概論、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 21,
+      "flaggedQuestions": 22,
       "path": "data/exams/114-4y-09-1.json"
     },
     {
@@ -1673,7 +1673,7 @@
       "subjectFullName": "專業科目(二)：會計學、經濟學",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 18,
+      "flaggedQuestions": 19,
       "path": "data/exams/114-4y-09-2.json"
     },
     {
@@ -1729,7 +1729,7 @@
       "subjectFullName": "專業科目(二)：食品化學與分析、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 19,
+      "flaggedQuestions": 20,
       "path": "data/exams/114-4y-11-2.json"
     },
     {
@@ -1827,7 +1827,7 @@
       "subjectFullName": "專業科目(一)：商業概論、數位科技概論、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 21,
+      "flaggedQuestions": 22,
       "path": "data/exams/114-4y-15-1.json"
     },
     {
@@ -1841,7 +1841,7 @@
       "subjectFullName": "專業科目(二)：英文閱讀與寫作(初階英文閱讀與",
       "totalQuestions": 30,
       "examType": "multiple_choice",
-      "flaggedQuestions": 1,
+      "flaggedQuestions": 3,
       "path": "data/exams/114-4y-15-2.json"
     },
     {
@@ -1855,7 +1855,7 @@
       "subjectFullName": "專業科目(一)：商業概論、數位科技概論、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 21,
+      "flaggedQuestions": 22,
       "path": "data/exams/114-4y-16-1.json"
     },
     {
@@ -1995,7 +1995,7 @@
       "subjectFullName": "國文科",
       "totalQuestions": 38,
       "examType": "multiple_choice",
-      "flaggedQuestions": 8,
+      "flaggedQuestions": 11,
       "path": "data/exams/115-4y-00-c.json"
     },
     {
@@ -2065,7 +2065,7 @@
       "subjectFullName": "專業科目(一)：機件原理、機械力學",
       "totalQuestions": 40,
       "examType": "multiple_choice",
-      "flaggedQuestions": 28,
+      "flaggedQuestions": 30,
       "path": "data/exams/115-4y-01-1.json"
     },
     {
@@ -2079,7 +2079,7 @@
       "subjectFullName": "專業科目(二)：機械製造、機械基礎實習、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 17,
+      "flaggedQuestions": 20,
       "path": "data/exams/115-4y-01-2.json"
     },
     {
@@ -2205,7 +2205,7 @@
       "subjectFullName": "專業科目(一)：基礎工程力學、材料與試驗",
       "totalQuestions": 40,
       "examType": "multiple_choice",
-      "flaggedQuestions": 26,
+      "flaggedQuestions": 27,
       "path": "data/exams/115-4y-06-1.json"
     },
     {
@@ -2289,7 +2289,7 @@
       "subjectFullName": "專業科目(一)：商業概論、數位科技概論、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 22,
+      "flaggedQuestions": 24,
       "path": "data/exams/115-4y-09-1.json"
     },
     {
@@ -2359,7 +2359,7 @@
       "subjectFullName": "專業科目(二)：食品化學與分析、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 26,
+      "flaggedQuestions": 25,
       "path": "data/exams/115-4y-11-2.json"
     },
     {
@@ -2457,7 +2457,7 @@
       "subjectFullName": "專業科目(一)：商業概論、數位科技概論、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 22,
+      "flaggedQuestions": 24,
       "path": "data/exams/115-4y-15-1.json"
     },
     {
@@ -2471,7 +2471,7 @@
       "subjectFullName": "專業科目(二)：英文閱讀與寫作(初階英文閱讀與",
       "totalQuestions": 30,
       "examType": "multiple_choice",
-      "flaggedQuestions": 1,
+      "flaggedQuestions": 3,
       "path": "data/exams/115-4y-15-2.json"
     },
     {
@@ -2485,7 +2485,7 @@
       "subjectFullName": "專業科目(一)：商業概論、數位科技概論、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 22,
+      "flaggedQuestions": 24,
       "path": "data/exams/115-4y-16-1.json"
     },
     {

@@ -191,12 +191,15 @@ def pdf_pages(path):
         # math(A) Q15: 100(0.88)^5 extracts as "100(0.88 )"), so record
         # their positions to flag affected questions for crop images.
         script_spans = []
+        text_spans = []
         for block in page.get_text("dict")["blocks"]:
             if block.get("type") != 0:
                 continue
             for line in block["lines"]:
                 for s in line["spans"]:
                     t = clean(s["text"])
+                    if t:
+                        text_spans.append((t, s["bbox"]))
                     if s["size"] <= 9.5 and t and len(t) <= 4 \
                             and t not in {"ˉ", "-", "−"}:
                         script_spans.append({
@@ -204,11 +207,41 @@ def pdf_pages(path):
                             "y0": s["bbox"][1],
                             "column": 0 if s["bbox"][0] < page.rect.width / 2 else 1,
                         })
+        # Fraction bars: a short horizontal rule with a short span
+        # directly above (numerator) and below (denominator). Unlike
+        # exponents, fraction parts are full-size (~12pt), so the
+        # script-span check misses them; sorted extraction then merges
+        # numerator/denominator into neighbouring options (115
+        # math(A) Q8: (A)2 (B)3/2 (C)1 (D)1/2 extracted as
+        # A:"2 3" B:"2" C:"1 1" D:"2"). Record bar positions so
+        # affected questions get a crop image.
+        fraction_spans = []
+        for d in page.get_drawings():
+            r = d["rect"]
+            if not (4 <= r.width <= 60 and r.height <= 1.5):
+                continue
+            def _near(above):
+                for t, (x0, y0, x1, y1) in text_spans:
+                    if len(t) > 8 or not any(c.isalnum() for c in t):
+                        continue
+                    if x1 < r.x0 - 4 or x0 > r.x1 + 4:
+                        continue
+                    if above and -2 <= r.y0 - y1 <= 6:
+                        return True
+                    if not above and -2 <= y0 - r.y1 <= 6:
+                        return True
+                return False
+            if _near(True) and _near(False):
+                fraction_spans.append({
+                    "x0": r.x0, "y0": r.y0,
+                    "column": 0 if r.x0 < page.rect.width / 2 else 1,
+                })
         pages.append({
             "number": i, "text": page.get_text("text"),
             "textSorted": page.get_text("text", sort=True),
             "images": images, "drawings": len(page.get_drawings()),
             "scriptSpans": script_spans,
+            "fractionSpans": fraction_spans,
         })
     return pages
 
@@ -366,6 +399,28 @@ def _is_garbled(q):
         o = clean(opt)
         if re.match(r"^\d{1,2}\s+\d+\s*\(", o) or re.search(
                 r"\(\s*[\d.]+\s+\d{1,2}\s*\)", o):
+            return True
+    # Duplicate options (whitespace-insensitive): extraction lost the
+    # distinguishing part (fraction bar, exponent, sign, waveform).
+    # Legitimately identical options are vanishingly rare, and a crop
+    # image is the safe fallback. E.g. 115 math(A) Q8 after footer
+    # stripping: A:"2 3" B:"2" C:"1 1" D:"2" (B == D).
+    opts = ["".join(clean(v).split())
+            for v in q.get("options", {}).values()]
+    if len(opts) == 4 and all(opts) and len(set(opts)) < 4:
+        return True
+    # Fraction split across option lines: every option is a bare
+    # number or digit pair, but token counts differ (some options
+    # absorbed a numerator/denominator, e.g. "20" / "20 2" / "20 3" /
+    # "45" for 20, 20/2... or 20√2). Uniform digit pairs are left
+    # alone: combination options like "1 2" / "1 3" / "2 4" / "3 4"
+    # (①②-style) are legitimate and common.
+    raw_opts = [clean(v) for v in q.get("options", {}).values()]
+    if len(raw_opts) == 4 and all(
+            re.fullmatch(r"-?\d+(?:\.\d+)?(?: -?\d+(?:\.\d+)?)?", o)
+            for o in raw_opts):
+        counts = [len(o.split()) for o in raw_opts]
+        if len(set(counts)) > 1:
             return True
     return False
 
@@ -663,11 +718,13 @@ def find_question_markers(lines, questions, practical=False):
 
 
 def flag_script_questions(pdf_path, pages, questions):
-    """Flag questions whose region contains super/subscript spans.
+    """Flag questions whose region contains super/subscript or
+    fraction-bar spans.
 
     Extraction displaces exponents (100(0.88)^5 -> "100(0.88 )" or
-    "5 100(0.88 )"), so these questions need a crop image for students
-    to see the original. Returns count newly flagged."""
+    "5 100(0.88 )") and merges fraction numerator/denominator into
+    neighbouring options, so these questions need a crop image for
+    students to see the original. Returns count newly flagged."""
     doc = fitz.open(pdf_path)
     try:
         lines = pdf_lines(doc)
@@ -686,7 +743,11 @@ def flag_script_questions(pdf_path, pages, questions):
     for p in pages:
         for s in p.get("scriptSpans", []):
             # pdf_lines pages are 0-based; page numbers here are 1-based.
-            spans.append(((p["number"] - 1, s["column"], round(s["y0"], 1)), s))
+            spans.append(((p["number"] - 1, s["column"], round(s["y0"], 1)),
+                          "superscript_subscript_crop_likely"))
+        for s in p.get("fractionSpans", []):
+            spans.append(((p["number"] - 1, s["column"], round(s["y0"], 1)),
+                          "fraction_crop_likely"))
     newly = 0
     for q in questions:
         if q["number"] not in bounds:
@@ -695,12 +756,13 @@ def flag_script_questions(pdf_path, pages, questions):
         # Ignore the reference-formula box before Q1 (its spans sit
         # above the Q1 marker, so the range check already excludes
         # them) and figure-axis labels are fine to flag: crop helps.
-        if any(start_key <= k < end_key for k, _ in spans):
-            flags = q.setdefault("qualityFlags", [])
-            if "superscript_subscript_crop_likely" not in flags:
-                flags.append("superscript_subscript_crop_likely")
-                flags.sort()
-                newly += 1
+        for k, flag in spans:
+            if start_key <= k < end_key:
+                flags = q.setdefault("qualityFlags", [])
+                if flag not in flags:
+                    flags.append(flag)
+                    flags.sort()
+                    newly += 1
     return newly
 
 

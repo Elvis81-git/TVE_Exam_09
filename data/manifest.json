@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T06:12:25.560272+00:00",
+  "generatedAt": "2026-12-15T06:49:59.340306+00:00",
   "source": "https://web1.tcte.edu.tw/EXAM/{year}_4y/",
   "years": [
     "112",
@@ -133,7 +133,7 @@
       "subjectFullName": "數學(A)",
       "totalQuestions": 25,
       "examType": "multiple_choice",
-      "flaggedQuestions": 10,
+      "flaggedQuestions": 12,
       "path": "data/exams/112-4y-00-ma.json"
     },
     {
@@ -203,7 +203,7 @@
       "subjectFullName": "專業科目(一)：應用力學、引擎原理、",
       "totalQuestions": 40,
       "examType": "multiple_choice",
-      "flaggedQuestions": 13,
+      "flaggedQuestions": 15,
       "path": "data/exams/112-4y-02-1.json"
     },
     {
@@ -217,7 +217,7 @@
       "subjectFullName": "專業科目(二)：引擎實習、底盤實習、",
       "totalQuestions": 40,
       "examType": "multiple_choice",
-      "flaggedQuestions": 24,
+      "flaggedQuestions": 27,
       "path": "data/exams/112-4y-02-2.json"
     },
     {
@@ -273,7 +273,7 @@
       "subjectFullName": "專業科目(二)：微處理機、數位邏輯設計、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 23,
+      "flaggedQuestions": 26,
       "path": "data/exams/112-4y-04-2.json"
     },
     {
@@ -287,7 +287,7 @@
       "subjectFullName": "專業科目(一)：基礎化工、化工裝置",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 13,
+      "flaggedQuestions": 15,
       "path": "data/exams/112-4y-05-1.json"
     },
     {
@@ -343,7 +343,7 @@
       "subjectFullName": "專業科目(一)：色彩原理、造形原理、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 5,
+      "flaggedQuestions": 14,
       "path": "data/exams/112-4y-07-1.json"
     },
     {
@@ -371,7 +371,7 @@
       "subjectFullName": "專業科目(一)：物理(B)",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 20,
+      "flaggedQuestions": 21,
       "path": "data/exams/112-4y-08-1.json"
     },
     {
@@ -399,7 +399,7 @@
       "subjectFullName": "專業科目(一)：商業概論、數位科技概論、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 12,
+      "flaggedQuestions": 13,
       "path": "data/exams/112-4y-09-1.json"
     },
     {
@@ -441,7 +441,7 @@
       "subjectFullName": "專業科目(二)：健康與護理",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 2,
+      "flaggedQuestions": 3,
       "path": "data/exams/112-4y-10-2.json"
     },
     {
@@ -455,7 +455,7 @@
       "subjectFullName": "專業科目(一)：食品加工、食品加工實習",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 1,
+      "flaggedQuestions": 3,
       "path": "data/exams/112-4y-11-1.json"
     },
     {
@@ -469,7 +469,7 @@
       "subjectFullName": "專業科目(二)：食品化學與分析、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 8,
+      "flaggedQuestions": 12,
       "path": "data/exams/112-4y-11-2.json"
     },
     {
@@ -539,7 +539,7 @@
       "subjectFullName": "專業科目(一)：生物(B)",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 0,
+      "flaggedQuestions": 1,
       "path": "data/exams/112-4y-14-1.json"
     },
     {
@@ -553,7 +553,7 @@
       "subjectFullName": "專業科目(二)：農業概論",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 2,
+      "flaggedQuestions": 6,
       "path": "data/exams/112-4y-14-2.json"
     },
     {
@@ -567,7 +567,7 @@
       "subjectFullName": "專業科目(一)：商業概論、數位科技概論、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 12,
+      "flaggedQuestions": 13,
       "path": "data/exams/112-4y-15-1.json"
     },
     {
@@ -595,7 +595,7 @@
       "subjectFullName": "專業科目(一)：商業概論、數位科技概論、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 12,
+      "flaggedQuestions": 13,
       "path": "data/exams/112-4y-16-1.json"
     },
     {
@@ -623,7 +623,7 @@
       "subjectFullName": "專業科目(一)：觀光餐旅業導論",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 1,
+      "flaggedQuestions": 4,
       "path": "data/exams/112-4y-17-1.json"
     },
     {
@@ -707,7 +707,7 @@
       "subjectFullName": "專業科目(一)：藝術概論",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 8,
+      "flaggedQuestions": 25,
       "path": "data/exams/112-4y-20-1.json"
     },
     {
@@ -721,7 +721,7 @@
       "subjectFullName": "專業科目(二)：展演實務、音像藝術展演實務",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 12,
+      "flaggedQuestions": 25,
       "path": "data/exams/112-4y-20-2.json"
     },
     {
@@ -763,7 +763,7 @@
       "subjectFullName": "數學(A)",
       "totalQuestions": 25,
       "examType": "multiple_choice",
-      "flaggedQuestions": 4,
+      "flaggedQuestions": 5,
       "path": "data/exams/113-4y-00-ma.json"
     },
     {
@@ -777,7 +777,7 @@
       "subjectFullName": "數學(B)",
       "totalQuestions": 25,
       "examType": "multiple_choice",
-      "flaggedQuestions": 10,
+      "flaggedQuestions": 12,
       "path": "data/exams/113-4y-00-mb.json"
     },
     {
@@ -819,7 +819,7 @@
       "subjectFullName": "專業科目(二)：機械製造、機械基礎實習、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 14,
+      "flaggedQuestions": 18,
       "path": "data/exams/113-4y-01-2.json"
     },
     {
@@ -875,7 +875,7 @@
       "subjectFullName": "專業科目(二)：電工機械、電工機械實習",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 8,
+      "flaggedQuestions": 10,
       "path": "data/exams/113-4y-03-2.json"
     },
     {
@@ -931,7 +931,7 @@
       "subjectFullName": "專業科目(二)：普通化學、普通化學實習、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 14,
+      "flaggedQuestions": 16,
       "path": "data/exams/113-4y-05-2.json"
     },
     {
@@ -973,7 +973,7 @@
       "subjectFullName": "專業科目(一)：色彩原理、造形原理、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 4,
+      "flaggedQuestions": 12,
       "path": "data/exams/113-4y-07-1.json"
     },
     {
@@ -1029,7 +1029,7 @@
       "subjectFullName": "專業科目(一)：商業概論、數位科技概論、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 9,
+      "flaggedQuestions": 11,
       "path": "data/exams/113-4y-09-1.json"
     },
     {
@@ -1113,7 +1113,7 @@
       "subjectFullName": "專業科目(一)：家政概論、家庭教育",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 0,
+      "flaggedQuestions": 2,
       "path": "data/exams/113-4y-12-1.json"
     },
     {
@@ -1141,7 +1141,7 @@
       "subjectFullName": "專業科目(一)：家政概論、家庭教育",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 0,
+      "flaggedQuestions": 2,
       "path": "data/exams/113-4y-13-1.json"
     },
     {
@@ -1155,7 +1155,7 @@
       "subjectFullName": "專業科目(二)：多媒材創作實務",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 8,
+      "flaggedQuestions": 15,
       "path": "data/exams/113-4y-13-2.json"
     },
     {
@@ -1169,7 +1169,7 @@
       "subjectFullName": "專業科目(一)：生物(B)",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 8,
+      "flaggedQuestions": 12,
       "path": "data/exams/113-4y-14-1.json"
     },
     {
@@ -1197,7 +1197,7 @@
       "subjectFullName": "專業科目(一)：商業概論、數位科技概論、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 9,
+      "flaggedQuestions": 11,
       "path": "data/exams/113-4y-15-1.json"
     },
     {
@@ -1225,7 +1225,7 @@
       "subjectFullName": "專業科目(一)：商業概論、數位科技概論、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 9,
+      "flaggedQuestions": 11,
       "path": "data/exams/113-4y-16-1.json"
     },
     {
@@ -1253,7 +1253,7 @@
       "subjectFullName": "專業科目(一)：觀光餐旅業導論",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 1,
+      "flaggedQuestions": 3,
       "path": "data/exams/113-4y-17-1.json"
     },
     {
@@ -1267,7 +1267,7 @@
       "subjectFullName": "專業科目(二)：餐飲服務技術、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 4,
+      "flaggedQuestions": 8,
       "path": "data/exams/113-4y-17-2.json"
     },
     {
@@ -1281,7 +1281,7 @@
       "subjectFullName": "專業科目(一)：船藝",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 9,
+      "flaggedQuestions": 18,
       "path": "data/exams/113-4y-18-1.json"
     },
     {
@@ -1295,7 +1295,7 @@
       "subjectFullName": "專業科目(二)：輪機",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 5,
+      "flaggedQuestions": 6,
       "path": "data/exams/113-4y-18-2.json"
     },
     {
@@ -1337,7 +1337,7 @@
       "subjectFullName": "專業科目(一)：藝術概論",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 14,
+      "flaggedQuestions": 28,
       "path": "data/exams/113-4y-20-1.json"
     },
     {
@@ -1351,7 +1351,7 @@
       "subjectFullName": "專業科目(二)：展演實務、音像藝術展演實務",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 2,
+      "flaggedQuestions": 11,
       "path": "data/exams/113-4y-20-2.json"
     },
     {
@@ -1393,7 +1393,7 @@
       "subjectFullName": "數學(A)",
       "totalQuestions": 25,
       "examType": "multiple_choice",
-      "flaggedQuestions": 12,
+      "flaggedQuestions": 13,
       "path": "data/exams/114-4y-00-ma.json"
     },
     {
@@ -1407,7 +1407,7 @@
       "subjectFullName": "數學(B)",
       "totalQuestions": 25,
       "examType": "multiple_choice",
-      "flaggedQuestions": 14,
+      "flaggedQuestions": 16,
       "path": "data/exams/114-4y-00-mb.json"
     },
     {
@@ -1449,7 +1449,7 @@
       "subjectFullName": "專業科目(二)：機械製造、機械基礎實習、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 13,
+      "flaggedQuestions": 16,
       "path": "data/exams/114-4y-01-2.json"
     },
     {
@@ -1463,7 +1463,7 @@
       "subjectFullName": "專業科目(一)：應用力學、引擎原理、",
       "totalQuestions": 40,
       "examType": "multiple_choice",
-      "flaggedQuestions": 11,
+      "flaggedQuestions": 14,
       "path": "data/exams/114-4y-02-1.json"
     },
     {
@@ -1477,7 +1477,7 @@
       "subjectFullName": "專業科目(二)：引擎實習、底盤實習、",
       "totalQuestions": 40,
       "examType": "multiple_choice",
-      "flaggedQuestions": 14,
+      "flaggedQuestions": 33,
       "path": "data/exams/114-4y-02-2.json"
     },
     {
@@ -1505,7 +1505,7 @@
       "subjectFullName": "專業科目(二)：電工機械、電工機械實習",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 16,
+      "flaggedQuestions": 17,
       "path": "data/exams/114-4y-03-2.json"
     },
     {
@@ -1533,7 +1533,7 @@
       "subjectFullName": "專業科目(二)：微處理機、數位邏輯設計、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 31,
+      "flaggedQuestions": 32,
       "path": "data/exams/114-4y-04-2.json"
     },
     {
@@ -1547,7 +1547,7 @@
       "subjectFullName": "專業科目(一)：基礎化工、化工裝置",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 4,
+      "flaggedQuestions": 12,
       "path": "data/exams/114-4y-05-1.json"
     },
     {
@@ -1561,7 +1561,7 @@
       "subjectFullName": "專業科目(二)：普通化學、普通化學實習、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 15,
+      "flaggedQuestions": 16,
       "path": "data/exams/114-4y-05-2.json"
     },
     {
@@ -1589,7 +1589,7 @@
       "subjectFullName": "專業科目(二)：測量實習、製圖實習",
       "totalQuestions": 40,
       "examType": "multiple_choice",
-      "flaggedQuestions": 24,
+      "flaggedQuestions": 26,
       "path": "data/exams/114-4y-06-2.json"
     },
     {
@@ -1603,7 +1603,7 @@
       "subjectFullName": "專業科目(一)：色彩原理、造形原理、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 5,
+      "flaggedQuestions": 16,
       "path": "data/exams/114-4y-07-1.json"
     },
     {
@@ -1645,7 +1645,7 @@
       "subjectFullName": "專業科目(二)：資訊科技",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 14,
+      "flaggedQuestions": 18,
       "path": "data/exams/114-4y-08-2.json"
     },
     {
@@ -1659,7 +1659,7 @@
       "subjectFullName": "專業科目(一)：商業概論、數位科技概論、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 13,
+      "flaggedQuestions": 15,
       "path": "data/exams/114-4y-09-1.json"
     },
     {
@@ -1673,7 +1673,7 @@
       "subjectFullName": "專業科目(二)：會計學、經濟學",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 8,
+      "flaggedQuestions": 13,
       "path": "data/exams/114-4y-09-2.json"
     },
     {
@@ -1687,7 +1687,7 @@
       "subjectFullName": "專業科目(一)：生物(B)",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 3,
+      "flaggedQuestions": 5,
       "path": "data/exams/114-4y-10-1.json"
     },
     {
@@ -1701,7 +1701,7 @@
       "subjectFullName": "專業科目(二)：健康與護理",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 1,
+      "flaggedQuestions": 2,
       "path": "data/exams/114-4y-10-2.json"
     },
     {
@@ -1729,7 +1729,7 @@
       "subjectFullName": "專業科目(二)：食品化學與分析、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 6,
+      "flaggedQuestions": 7,
       "path": "data/exams/114-4y-11-2.json"
     },
     {
@@ -1785,7 +1785,7 @@
       "subjectFullName": "專業科目(二)：多媒材創作實務",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 13,
+      "flaggedQuestions": 30,
       "path": "data/exams/114-4y-13-2.json"
     },
     {
@@ -1799,7 +1799,7 @@
       "subjectFullName": "專業科目(一)：生物(B)",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 9,
+      "flaggedQuestions": 10,
       "path": "data/exams/114-4y-14-1.json"
     },
     {
@@ -1827,7 +1827,7 @@
       "subjectFullName": "專業科目(一)：商業概論、數位科技概論、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 13,
+      "flaggedQuestions": 15,
       "path": "data/exams/114-4y-15-1.json"
     },
     {
@@ -1855,7 +1855,7 @@
       "subjectFullName": "專業科目(一)：商業概論、數位科技概論、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 13,
+      "flaggedQuestions": 15,
       "path": "data/exams/114-4y-16-1.json"
     },
     {
@@ -1883,7 +1883,7 @@
       "subjectFullName": "專業科目(一)：觀光餐旅業導論",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 4,
+      "flaggedQuestions": 10,
       "path": "data/exams/114-4y-17-1.json"
     },
     {
@@ -1967,7 +1967,7 @@
       "subjectFullName": "專業科目(一)：藝術概論",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 28,
+      "flaggedQuestions": 32,
       "path": "data/exams/114-4y-20-1.json"
     },
     {
@@ -2023,7 +2023,7 @@
       "subjectFullName": "數學(A)",
       "totalQuestions": 25,
       "examType": "multiple_choice",
-      "flaggedQuestions": 12,
+      "flaggedQuestions": 13,
       "path": "data/exams/115-4y-00-ma.json"
     },
     {
@@ -2037,7 +2037,7 @@
       "subjectFullName": "數學(B)",
       "totalQuestions": 25,
       "examType": "multiple_choice",
-      "flaggedQuestions": 9,
+      "flaggedQuestions": 11,
       "path": "data/exams/115-4y-00-mb.json"
     },
     {
@@ -2079,7 +2079,7 @@
       "subjectFullName": "專業科目(二)：機械製造、機械基礎實習、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 13,
+      "flaggedQuestions": 16,
       "path": "data/exams/115-4y-01-2.json"
     },
     {
@@ -2177,7 +2177,7 @@
       "subjectFullName": "專業科目(一)：基礎化工、化工裝置",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 8,
+      "flaggedQuestions": 9,
       "path": "data/exams/115-4y-05-1.json"
     },
     {
@@ -2275,7 +2275,7 @@
       "subjectFullName": "專業科目(二)：資訊科技",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 13,
+      "flaggedQuestions": 16,
       "path": "data/exams/115-4y-08-2.json"
     },
     {
@@ -2317,7 +2317,7 @@
       "subjectFullName": "專業科目(一)：生物(B)",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 5,
+      "flaggedQuestions": 10,
       "path": "data/exams/115-4y-10-1.json"
     },
     {
@@ -2415,7 +2415,7 @@
       "subjectFullName": "專業科目(二)：多媒材創作實務",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 7,
+      "flaggedQuestions": 20,
       "path": "data/exams/115-4y-13-2.json"
     },
     {
@@ -2429,7 +2429,7 @@
       "subjectFullName": "專業科目(一)：生物(B)",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 9,
+      "flaggedQuestions": 11,
       "path": "data/exams/115-4y-14-1.json"
     },
     {
@@ -2569,7 +2569,7 @@
       "subjectFullName": "專業科目(一)：水產概要",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 0,
+      "flaggedQuestions": 4,
       "path": "data/exams/115-4y-19-1.json"
     },
     {
@@ -2611,7 +2611,7 @@
       "subjectFullName": "專業科目(二)：展演實務、音像藝術展演實務",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 1,
+      "flaggedQuestions": 8,
       "path": "data/exams/115-4y-20-2.json"
     }
   ]

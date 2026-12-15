@@ -14,15 +14,16 @@
     "115": 45
   },
   "qualityFlags": {
-    "figure_or_table_reference": 1818,
+    "figure_or_table_reference": 1914,
     "fraction_crop_likely": 382,
-    "page_contains_images": 863,
-    "garbled_text_crop_likely": 669,
+    "page_contains_images": 898,
     "superscript_subscript_crop_likely": 1285,
-    "formula_heavy_check_original": 752,
-    "empty_option_text_image_likely": 188,
+    "formula_heavy_check_original": 954,
+    "garbled_text_crop_likely": 695,
+    "empty_option_text_image_likely": 185,
     "brace_crop_likely": 20,
     "practical_no_standard_answer": 8,
+    "table_crop_likely": 5,
     "radical_crop_likely": 2
   },
   "problems": [],

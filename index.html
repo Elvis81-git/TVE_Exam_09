@@ -12,7 +12,7 @@
     <div class="header-inner">
       <div class="brand">
         <span class="brand-badge">統測</span>
-        <span class="brand-title">商業與管理群 歷屆試題練習系統</span>
+        <span class="brand-title">全類別 歷屆試題練習系統</span>
       </div>
       <nav class="header-nav">
         <button id="navExamBtn" class="nav-btn active" type="button">線上測驗</button>
@@ -32,7 +32,7 @@
         <div class="auth-header">
           <div class="auth-logo">統測題庫</div>
           <h1>歷屆試題線上練習與錯題紀錄系統</h1>
-          <p class="auth-subtitle">商業與管理群（112～115 學年度・專業一／專業二）</p>
+          <p class="auth-subtitle">共同科目與 01～20 類・近四學年度自動更新</p>
         </div>
 
         <div id="gasWarningBanner" class="alert alert-warning hidden">
@@ -50,8 +50,9 @@
             <input id="authAccount" type="text" placeholder="請輸入學號或自訂帳號" required autocomplete="username" />
           </div>
           <div class="form-group">
-            <label for="authPassword">密碼</label>
-            <input id="authPassword" type="password" placeholder="請輸入密碼" required autocomplete="current-password" />
+            <label for="authPassword">練習登入碼</label>
+            <input id="authPassword" type="password" placeholder="自訂一組簡單登入碼即可，不要用常用密碼" required autocomplete="off" />
+            <p class="muted">登入碼只是避免登錯帳號、混到別人的成績紀錄，請勿使用其他網站的常用密碼。</p>
           </div>
           <div id="nameGroup" class="form-group hidden">
             <label for="authName">學生姓名</label>
@@ -73,33 +74,29 @@
         <div class="card-header">
           <div>
             <h2>選擇練習試卷</h2>
-            <p class="muted">請選擇學年度與專業科目，系統將自動載入該份試題與歷史最高分紀錄。</p>
+            <p class="muted">請選擇類別、學年度與科目，系統將自動載入該份試題與歷史最高分紀錄。</p>
           </div>
         </div>
 
         <div class="selector-grid">
           <div class="form-group">
-            <label for="yearSelect">學年度</label>
-            <select id="yearSelect">
-              <option value="115">115 學年度</option>
-              <option value="114">114 學年度</option>
-              <option value="113">113 學年度</option>
-              <option value="112">112 學年度</option>
-            </select>
+            <label for="categorySelect">群（類）別</label>
+            <select id="categorySelect"></select>
           </div>
           <div class="form-group">
-            <label for="subjectSelect">專業科目</label>
-            <select id="subjectSelect">
-              <option value="1">專業科目(一)：商業概論、數位科技概論、數位科技應用</option>
-              <option value="2">專業科目(二)：會計學、經濟學</option>
-            </select>
+            <label for="yearSelect">學年度</label>
+            <select id="yearSelect"></select>
+          </div>
+          <div class="form-group">
+            <label for="subjectSelect">科目</label>
+            <select id="subjectSelect"></select>
           </div>
         </div>
 
         <div id="selectedExamStatus" class="exam-status-box"></div>
 
         <div class="selector-actions">
-          <button id="startExamBtn" class="btn btn-primary btn-lg" type="button">開始作答（共 50 題）</button>
+          <button id="startExamBtn" class="btn btn-primary btn-lg" type="button">開始作答</button>
         </div>
       </div>
 
@@ -215,21 +212,11 @@
         <div class="filter-bar">
           <div class="form-group">
             <label for="filterYear">篩選學年度</label>
-            <select id="filterYear">
-              <option value="all">全部學年度</option>
-              <option value="115">115 學年度</option>
-              <option value="114">114 學年度</option>
-              <option value="113">113 學年度</option>
-              <option value="112">112 學年度</option>
-            </select>
+            <select id="filterYear"><option value="all">全部學年度</option></select>
           </div>
           <div class="form-group">
             <label for="filterSubject">篩選科目</label>
-            <select id="filterSubject">
-              <option value="all">全部科目</option>
-              <option value="專業一">專業一</option>
-              <option value="專業二">專業二</option>
-            </select>
+            <select id="filterSubject"><option value="all">全部科目</option></select>
           </div>
         </div>
 
@@ -244,7 +231,6 @@
     </section>
   </main>
 
-  <script src="exams.js"></script>
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

@@ -1,0 +1,30 @@
+{
+  "years": [
+    "112",
+    "113",
+    "114",
+    "115"
+  ],
+  "exams": 180,
+  "questions": 8148,
+  "examsByYear": {
+    "112": 45,
+    "113": 45,
+    "114": 45,
+    "115": 45
+  },
+  "qualityFlags": {
+    "figure_or_table_reference": 1508,
+    "page_contains_images": 652,
+    "formula_heavy_check_original": 752,
+    "empty_option_text_image_likely": 197,
+    "practical_no_standard_answer": 8
+  },
+  "problems": [],
+  "legacy09Regression": {
+    "answersCompared": 400,
+    "same": 400,
+    "different": 0,
+    "examples": []
+  }
+}

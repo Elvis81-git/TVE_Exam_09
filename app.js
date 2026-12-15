@@ -9,7 +9,9 @@ const DEMO_HISTORY_KEY = "tve_demo_history";
 const state = {
   user: null,          // { account, name, isDemo }
   authMode: "login",   // "login" | "register"
-  exams: [],
+  exams: [],           // manifest metadata (lazy-load full exam on start)
+  manifest: null,
+  examCache: {},
   history: [],         // Array of { timestamp, account, name, exam_title, score, total_questions, wrong_details }
   currentExam: null,
   answers: {},         // { [questionNumber]: "A"|"B"|"C"|"D" }
@@ -97,13 +99,50 @@ function showView(viewId) {
 // 初始化與題庫載入
 // ============================================================
 async function loadExamsData() {
-  if (window.EXAMS_DATA && Array.isArray(window.EXAMS_DATA.exams)) {
-    state.exams = window.EXAMS_DATA.exams;
-    return;
-  }
-  const res = await fetch("questions_data.json");
-  const data = await res.json();
-  state.exams = data.exams || [];
+  const res = await fetch("data/manifest.json", { cache: "no-cache" });
+  if (!res.ok) throw new Error("manifest HTTP " + res.status);
+  state.manifest = await res.json();
+  state.exams = state.manifest.exams || [];
+  populateSelectors();
+}
+
+function populateSelectors() {
+  const years = [...new Set(state.exams.map((e) => e.year))].sort().reverse();
+  const cats = state.manifest.categories || [];
+  document.getElementById("categorySelect").innerHTML = cats
+    .map((c) => `<option value="${c.code}">${c.code} ${escapeHtml(c.name)}</option>`).join("");
+  document.getElementById("categorySelect").value = "09";
+  document.getElementById("yearSelect").innerHTML = years
+    .map((y) => `<option value="${y}">${y} 學年度</option>`).join("");
+  document.getElementById("filterYear").innerHTML =
+    '<option value="all">全部學年度</option>' +
+    years.map((y) => `<option value="${y}">${y} 學年度</option>`).join("");
+  const subjects = [...new Set(state.exams.map((e) => e.subjectShort))];
+  document.getElementById("filterSubject").innerHTML =
+    '<option value="all">全部科目</option>' +
+    subjects.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+  populateSubjects();
+}
+
+function populateSubjects() {
+  const cat = document.getElementById("categorySelect").value;
+  const year = document.getElementById("yearSelect").value;
+  const list = state.exams.filter((e) => e.categoryCode === cat && e.year === year);
+  const sel = document.getElementById("subjectSelect");
+  const prev = sel.value;
+  sel.innerHTML = list.map((e) =>
+    `<option value="${e.subjectCode}">${escapeHtml(e.subjectShort)}：${escapeHtml(e.subjectFullName)}</option>`).join("");
+  if (list.some((e) => e.subjectCode === prev)) sel.value = prev;
+}
+
+async function loadFullExam(meta) {
+  if (!meta) return null;
+  if (state.examCache[meta.id]) return state.examCache[meta.id];
+  const res = await fetch(meta.path);
+  if (!res.ok) throw new Error("試卷載入失敗 HTTP " + res.status);
+  const exam = await res.json();
+  state.examCache[meta.id] = exam;
+  return exam;
 }
 
 function initApp() {
@@ -262,9 +301,10 @@ function getExamHistoryStats(examTitle) {
 // 試卷選擇畫面
 // ============================================================
 function getSelectedExam() {
+  const cat = document.getElementById("categorySelect").value;
   const year = document.getElementById("yearSelect").value;
   const subjectCode = document.getElementById("subjectSelect").value;
-  return state.exams.find((e) => e.year === year && e.subjectCode === subjectCode);
+  return state.exams.find((e) => e.categoryCode === cat && e.year === year && e.subjectCode === subjectCode);
 }
 
 function renderSelectView() {
@@ -278,20 +318,28 @@ function renderSelectView() {
     statusBox.innerHTML = `
       <div>
         <strong>${escapeHtml(exam.title)}</strong>
-        <div class="muted">${escapeHtml(exam.subjectFullName)}（共 ${exam.totalQuestions} 題，每題 2 分）</div>
+        <div class="muted">${escapeHtml(exam.subjectFullName)}（共 ${exam.totalQuestions} 題）</div>
       </div>
       <div>${badgeHtml}</div>
+      ${exam.examType === "practical" ? '<div class="muted">術科試題，無標準答案，請點「查看官方原卷」練習。</div>' : ""}
+      ${exam.flaggedQuestions ? `<div class="muted">本卷有 ${exam.flaggedQuestions} 題含圖表／公式，作答時請對照官方原卷。</div>` : ""}
     `;
+    const startBtn = document.getElementById("startExamBtn");
+    startBtn.disabled = exam.examType === "practical";
+    startBtn.textContent = exam.examType === "practical"
+      ? "術科無標準答案（請看官方原卷）"
+      : `開始作答（共 ${exam.totalQuestions} 題）`;
   }
 
   const grid = document.getElementById("examOverviewGrid");
-  grid.innerHTML = state.exams.map((ex) => {
+  const cat = document.getElementById("categorySelect").value;
+  grid.innerHTML = state.exams.filter((ex) => ex.categoryCode === cat).map((ex) => {
     const stats = getExamHistoryStats(ex.title);
     const statusTag = stats.practiced
       ? `<span class="badge badge-green">最高 ${stats.bestScore} 分</span>`
       : `<span class="badge badge-gray">未作答</span>`;
     return `
-      <div class="overview-item" data-year="${ex.year}" data-subject="${ex.subjectCode}">
+      <div class="overview-item" data-category="${ex.categoryCode}" data-year="${ex.year}" data-subject="${ex.subjectCode}">
         <div class="overview-title">${escapeHtml(ex.title)}</div>
         <div class="overview-meta">
           <span>${ex.totalQuestions} 題</span>
@@ -303,7 +351,9 @@ function renderSelectView() {
 
   grid.querySelectorAll(".overview-item").forEach((el) => {
     el.addEventListener("click", () => {
+      document.getElementById("categorySelect").value = el.dataset.category;
       document.getElementById("yearSelect").value = el.dataset.year;
+      populateSubjects();
       document.getElementById("subjectSelect").value = el.dataset.subject;
       renderSelectView();
     });
@@ -407,6 +457,7 @@ function buildQuestionCardHtml(q, idx, showPager) {
   return `
     <article id="q-card-${idx}" class="question-card">
       ${groupHtml}
+      ${(q.qualityFlags && q.qualityFlags.length) ? `<div class="figure-note">本題含圖表／公式或圖片選項，文字擷取可能不完整，請對照 <a href="${state.currentExam.sourceExamPdf}" target="_blank" rel="noopener">官方原卷 PDF</a>（第 ${(q.sourcePages || []).join("、")} 頁）。</div>` : ""}
       <div class="question-header">
         <span class="question-num-badge">第 ${q.number} 題</span>
       </div>
@@ -806,10 +857,21 @@ function bindEvents() {
     showView("historyView");
   });
 
-  document.getElementById("yearSelect").addEventListener("change", renderSelectView);
+  document.getElementById("categorySelect").addEventListener("change", () => { populateSubjects(); renderSelectView(); });
+  document.getElementById("yearSelect").addEventListener("change", () => { populateSubjects(); renderSelectView(); });
   document.getElementById("subjectSelect").addEventListener("change", renderSelectView);
-  document.getElementById("startExamBtn").addEventListener("click", () => {
-    startExam(getSelectedExam());
+  document.getElementById("startExamBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("startExamBtn");
+    btn.disabled = true;
+    try {
+      const exam = await loadFullExam(getSelectedExam());
+      if (exam && exam.examType !== "practical") startExam(exam);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      btn.disabled = false;
+      renderSelectView();
+    }
   });
 
   document.getElementById("toggleViewModeBtn").addEventListener("click", toggleQuizViewMode);

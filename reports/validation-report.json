@@ -14,10 +14,11 @@
     "115": 45
   },
   "qualityFlags": {
-    "figure_or_table_reference": 1819,
-    "page_contains_images": 860,
-    "formula_heavy_check_original": 752,
-    "empty_option_text_image_likely": 198,
+    "figure_or_table_reference": 1849,
+    "page_contains_images": 873,
+    "garbled_text_crop_likely": 386,
+    "formula_heavy_check_original": 754,
+    "empty_option_text_image_likely": 195,
     "practical_no_standard_answer": 8
   },
   "problems": [],

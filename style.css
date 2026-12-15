@@ -22,6 +22,56 @@
   box-sizing: border-box;
 }
 
+/* Font-size toggle: site uses rem throughout, so scaling the root
+   font size scales stems, options and buttons proportionally.
+   Medium (default) = current size. */
+html[data-font-size="small"] {
+  font-size: 90%;
+}
+
+html[data-font-size="large"] {
+  font-size: 118%;
+}
+
+.font-size-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.font-size-label {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-right: 0.15rem;
+}
+
+.font-size-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  padding: 0.28rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.font-size-btn:hover {
+  color: var(--text);
+  border-color: var(--primary);
+}
+
+.font-size-btn.active {
+  background: var(--primary-light);
+  color: var(--primary);
+  border-color: var(--primary);
+  font-weight: 700;
+}
+
+.auth-footer .font-size-toggle {
+  margin-top: 0.75rem;
+}
+
 body {
   margin: 0;
   /* 標楷體 for readability (Pan's request); fall back to serif/sans

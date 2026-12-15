@@ -4,7 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>統測歷屆試題線上練習與錯題紀錄系統</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=4" />
+  <script>
+    // Apply saved font size before first paint to avoid flash.
+    try {
+      var fs = localStorage.getItem("tve_font_size");
+      if (fs === "small" || fs === "large") document.documentElement.dataset.fontSize = fs;
+    } catch (e) {}
+  </script>
 </head>
 <body>
   <!-- 頂部導覽列（登入後顯示） -->
@@ -19,6 +26,12 @@
         <button id="navHistoryBtn" class="nav-btn" type="button">歷史紀錄與錯題本</button>
       </nav>
       <div class="user-info">
+        <div class="font-size-toggle" role="group" aria-label="字體大小">
+          <span class="font-size-label">字體</span>
+          <button type="button" class="font-size-btn" data-font-size="small">小</button>
+          <button type="button" class="font-size-btn" data-font-size="medium">中</button>
+          <button type="button" class="font-size-btn" data-font-size="large">大</button>
+        </div>
         <span id="userGreeting" class="user-greeting"></span>
         <button id="logoutBtn" class="btn btn-outline btn-sm" type="button">登出</button>
       </div>
@@ -64,6 +77,12 @@
 
         <div class="auth-footer">
           <button id="demoLoginBtn" class="btn btn-ghost btn-sm" type="button">使用離線體驗模式（不連線試算表）</button>
+          <div class="font-size-toggle" role="group" aria-label="字體大小">
+            <span class="font-size-label">字體</span>
+            <button type="button" class="font-size-btn" data-font-size="small">小</button>
+            <button type="button" class="font-size-btn" data-font-size="medium">中</button>
+            <button type="button" class="font-size-btn" data-font-size="large">大</button>
+          </div>
         </div>
       </div>
     </section>
@@ -239,6 +258,6 @@
     </section>
   </main>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

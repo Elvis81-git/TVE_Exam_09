@@ -145,7 +145,37 @@ async function loadFullExam(meta) {
   return exam;
 }
 
+// ---------- Font size toggle （小/中/大，記住選擇） ----------
+const FONT_SIZE_KEY = "tve_font_size";
+
+function applyFontSize(size) {
+  const valid = ["small", "medium", "large"].includes(size) ? size : "medium";
+  if (valid === "medium") {
+    delete document.documentElement.dataset.fontSize;
+  } else {
+    document.documentElement.dataset.fontSize = valid;
+  }
+  document.querySelectorAll(".font-size-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.fontSize === valid);
+  });
+  try {
+    localStorage.setItem(FONT_SIZE_KEY, valid);
+  } catch (e) {}
+}
+
+function initFontSizeToggle() {
+  let saved = "medium";
+  try {
+    saved = localStorage.getItem(FONT_SIZE_KEY) || "medium";
+  } catch (e) {}
+  applyFontSize(saved);
+  document.querySelectorAll(".font-size-btn").forEach((btn) => {
+    btn.addEventListener("click", () => applyFontSize(btn.dataset.fontSize));
+  });
+}
+
 function initApp() {
+  initFontSizeToggle();
   loadExamsData().then(() => {
     bindEvents();
 

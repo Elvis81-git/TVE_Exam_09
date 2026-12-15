@@ -57,14 +57,32 @@ python tools/validate_data.py --report reports/validation-report.json
 python -m unittest discover -s tests
 ```
 
-## 圖表／公式題的限制（重要）
+## 圖表／公式題與題目裁切圖
 
 PDF 文字擷取對純文字題很可靠，但圖形、電路圖、化學結構、數學公式、
 表格與圖片選項可能擷取不完整。這類題目會被標記 `qualityFlags`
 （例如 `figure_or_table_reference`、`empty_option_text_image_likely`、
-`formula_heavy_check_original`），作答畫面會顯示提醒並附官方原卷 PDF 連結
-與頁碼，請學生對照原卷。標記數量可在 `reports/validation-report.json` 查看。
-這是刻意的設計：寧可標示「請看原卷」，也不要假裝文字完整。
+`formula_heavy_check_original`）。更新程式會把被標記的題目從官方 PDF
+裁切成 WebP 圖片（`data/images/{試卷id}/q{題號}.webp`，題組圖為
+`group{起}-{迄}.webp`，共用試卷只存一份），作答與錯題檢討畫面直接顯示，
+點圖可放大，不需要下載 PDF；官方原卷連結保留為次要出處。
+裁切定位失敗的題目不會擋下發布，會保留原卷提示並列在
+`reports/update-report.json` 的 `imageFailures`。
+
+數學（A）／（B）／（C）試卷的「參考公式」框也會裁成
+`data/images/{試卷id}/reference.webp`，作答畫面有「參考公式」按鈕可開關，
+和紙本試題本一樣隨時查閱；第 1 題題幹與裁圖都從第 1 題開始，
+不含參考公式內容。
+
+### 已上線專案升級到裁切圖版（不用上傳圖片）
+
+只需要覆蓋這幾個文字檔：`tools/update_exams.py`、`app.js`、
+`index.html`、`style.css`、`requirements.txt`、`README.md`
+（`tests/test_parser.py` 可選）。`.github/workflows/update-exams.yml`
+不用改（它本來就會 commit `data/` 的變更，含圖片）。
+覆蓋後到 **Actions → 自動更新統測題庫 → Run workflow**，
+`backfill` 填 `4` 執行一次，Actions 會自己產生近四學年度全部裁切圖
+並 commit，之後每年排程自動產生新年度的圖。
 
 ## 交接給學校（你不在學校之後）
 
@@ -90,6 +108,7 @@ PDF 文字擷取對純文字題很可靠，但圖形、電路圖、化學結構�
 
 - `index.html` / `app.js` / `style.css`：前端（類別／年度／科目選單由 manifest 產生）。
 - `data/manifest.json`：試卷索引；`data/exams/*.json`：每份試卷一檔，逐卷載入。
+- `data/images/`：圖表題裁切圖與數學參考公式圖（由 Actions 產生，不用手動上傳）。
 - `tools/update_exams.py`：官方連結探索、下載、PDF 解析、驗證、發布。
 - `tools/validate_data.py`：驗證已發布資料，含舊版 09 類答案迴歸比對選項。
 - `tests/test_parser.py`：解析器單元測試。

@@ -371,6 +371,16 @@ function startExam(exam) {
   state.timerSeconds = 0;
 
   document.getElementById("quizExamTitle").textContent = exam.title;
+  const refBtn = document.getElementById("referenceBtn");
+  const refPanel = document.getElementById("referencePanel");
+  refPanel.classList.add("hidden");
+  if (exam.referenceImage) {
+    document.getElementById("referenceImg").src = exam.referenceImage;
+    document.getElementById("referenceLink").href = exam.referenceImage;
+    refBtn.classList.remove("hidden");
+  } else {
+    refBtn.classList.add("hidden");
+  }
   document.getElementById("quizStudentName").textContent = `作答學生：${state.user.name}`;
   updateQuizProgress();
   renderQuestionNav();
@@ -429,6 +439,16 @@ function renderQuestionNav() {
   });
 }
 
+function questionImageHtml(q) {
+  const imgs = [];
+  if (q.groupImage) imgs.push([q.groupImage, "題組圖表（官方原卷裁切）"]);
+  if (q.image) imgs.push([q.image, `第 ${q.number} 題圖表（官方原卷裁切）`]);
+  return imgs.map(([src, alt]) => `
+    <a class="question-image-link" href="${src}" target="_blank" rel="noopener" title="點圖放大">
+      <img class="question-image" src="${src}" alt="${alt}" loading="lazy" />
+    </a>`).join("");
+}
+
 function buildQuestionCardHtml(q, idx, showPager) {
   const selected = state.answers[q.number] || "";
   const groupHtml = q.groupStem
@@ -457,7 +477,8 @@ function buildQuestionCardHtml(q, idx, showPager) {
   return `
     <article id="q-card-${idx}" class="question-card">
       ${groupHtml}
-      ${(q.qualityFlags && q.qualityFlags.length) ? `<div class="figure-note">本題含圖表／公式或圖片選項，文字擷取可能不完整，請對照 <a href="${state.currentExam.sourceExamPdf}" target="_blank" rel="noopener">官方原卷 PDF</a>（第 ${(q.sourcePages || []).join("、")} 頁）。</div>` : ""}
+      ${questionImageHtml(q)}
+      ${(q.qualityFlags && q.qualityFlags.length) ? `<div class="figure-note">${q.image || q.groupImage ? "上圖為官方原卷裁切，點圖可放大；" : "本題含圖表／公式或圖片選項，文字擷取可能不完整，請"}對照 <a href="${state.currentExam.sourceExamPdf}" target="_blank" rel="noopener">官方原卷 PDF</a>（第 ${(q.sourcePages || []).join("、")} 頁）。</div>` : ""}
       <div class="question-header">
         <span class="question-num-badge">第 ${q.number} 題</span>
       </div>
@@ -570,6 +591,8 @@ async function handleSubmitExam() {
         options: q.options,
         selected: selected || "未作答",
         correct: q.answer,
+        image: q.image || "",
+        groupImage: q.groupImage || "",
       });
     }
   }
@@ -604,6 +627,7 @@ async function handleSubmitExam() {
             <span class="question-num-badge">第 ${w.number} 題</span>
           </div>
           ${w.groupStem ? `<div class="group-stem-box">${formatQuestionText(w.groupStem)}</div>` : ""}
+          ${questionImageHtml(w)}
           <div class="question-stem" style="margin-bottom:0.5rem;">${formatQuestionText(w.fullQuestion)}</div>
           <div class="wrong-answers-row">
             <span class="ans-pill ans-wrong">您的答案：${formatQuestionText(selText)}</span>
@@ -623,6 +647,8 @@ async function handleSubmitExam() {
     summary: w.summary,
     selected: w.selected,
     correct: w.correct,
+    ...(w.image ? { image: w.image } : {}),
+    ...(w.groupImage ? { groupImage: w.groupImage } : {}),
   }));
 
   const recordPayload = {
@@ -825,6 +851,7 @@ function renderHistoryView() {
           </div>
           <span class="muted">${escapeHtml(m.timestamp)}</span>
         </div>
+        ${questionImageHtml(m)}
         <div class="question-stem" style="margin-bottom:0.5rem;">${formatQuestionText(m.summary || "")}</div>
         <div class="wrong-answers-row">
           <span class="ans-pill ans-wrong">當時作答：${escapeHtml(m.selected)}</span>
@@ -875,6 +902,9 @@ function bindEvents() {
   });
 
   document.getElementById("toggleViewModeBtn").addEventListener("click", toggleQuizViewMode);
+  document.getElementById("referenceBtn").addEventListener("click", () => {
+    document.getElementById("referencePanel").classList.toggle("hidden");
+  });
   document.getElementById("quitExamBtn").addEventListener("click", () => {
     if (Object.keys(state.answers).length > 0) {
       if (!confirm("確定要離開目前測驗嗎？作答進度將不會保存。")) return;

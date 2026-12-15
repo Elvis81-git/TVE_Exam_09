@@ -847,3 +847,16 @@ body {
     padding: 1.4rem;
   }
 }
+
+.question-image-link {
+  display: block;
+  margin-bottom: 1rem;
+}
+.question-image {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}

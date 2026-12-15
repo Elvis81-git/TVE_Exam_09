@@ -122,10 +122,18 @@
           </div>
         </div>
         <div class="quiz-controls">
+          <button id="referenceBtn" class="btn btn-outline btn-sm hidden" type="button">參考公式</button>
           <button id="toggleViewModeBtn" class="btn btn-outline btn-sm" type="button">切換為全卷瀏覽</button>
           <button id="quitExamBtn" class="btn btn-outline btn-sm" type="button">返回選單</button>
           <button id="submitExamBtn" class="btn btn-primary btn-sm" type="button">交卷送出</button>
         </div>
+      </div>
+
+      <div id="referencePanel" class="card hidden" style="margin-bottom:1rem;">
+        <div class="sidebar-title">參考公式（官方原卷）</div>
+        <a id="referenceLink" href="#" target="_blank" rel="noopener" title="點圖放大">
+          <img id="referenceImg" class="question-image" alt="參考公式" loading="lazy" />
+        </a>
       </div>
 
       <div class="quiz-layout">

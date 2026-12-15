@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T11:05:36.924839+00:00",
+  "generatedAt": "2026-12-15T11:16:38.819529+00:00",
   "source": "https://web1.tcte.edu.tw/EXAM/{year}_4y/",
   "years": [
     "112",
@@ -1309,7 +1309,7 @@
       "subjectFullName": "專業科目(一)：水產概要",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 2,
+      "flaggedQuestions": 1,
       "path": "data/exams/113-4y-19-1.json"
     },
     {

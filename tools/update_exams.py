@@ -130,6 +130,19 @@ def join_lines(text):
     return "\n".join(parts)
 
 
+# Page header/footer furniture. Extraction often merges furniture into the
+# last option of a page (e.g. "...(D) 1/2 115年四技數學(A)共同科目" or
+# "國文 共同科目 共12頁 公告試題僅供參考"), so cut from the marker onward
+# instead of only dropping whole lines that match exactly.
+FURNITURE_RE = re.compile(
+    r"公告試題僅供參考"
+    r"|\d{3}\s*年四技"
+    r"|【以下空白】"
+    r"|共\s*\d+\s*頁"
+    r"|第\s*\d+\s*頁\s*共\s*\d+\s*頁"
+)
+
+
 def strip_page_furniture(text, year):
     lines = []
     for line in text.splitlines():
@@ -137,13 +150,20 @@ def strip_page_furniture(text, year):
         if not s:
             lines.append("")
             continue
-        if s == "公告試題僅供參考":
-            continue
         if re.fullmatch(r"-?\s*\d+\s*-?", s):
             continue
-        if re.search(rf"{year}\s*年四技", s) and ("頁" in s or "共" in s):
+        if re.fullmatch(r"第\s*\d+\s*頁.*", s):
             continue
-        if re.fullmatch(r"第\s*\d+\s*頁.*", s) or re.fullmatch(r"共\s*\d+\s*頁", s):
+        m = FURNITURE_RE.search(line)
+        if m:
+            line = line[:m.start()].rstrip(" \t-–—")
+            if not clean(line):
+                continue
+            s = clean(line)
+        # Standalone header line, e.g. "國文 共同科目" / "數學(A) 共同科目"
+        # (also what remains after cutting "共12頁 公告試題僅供參考").
+        if re.fullmatch(r"[\u4e00-\u9fffA-Za-z()（）]{1,20}\s*"
+                        r"(共同科目|專業科目\s*[（(][一二][）)])", s):
             continue
         lines.append(line)
     return "\n".join(lines)
@@ -218,6 +238,48 @@ def split_options(body):
     return question, options, list(options)
 
 
+def _is_soup(segment):
+    """Dense digit/letter soup, e.g. graph axis labels merged into an
+    option: "1 x y -1 O -2 x y -1 O -2 -1 ...". Real English sentences
+    have longer word tokens, so they do not trip this."""
+    s = clean(segment)
+    if len(s) < 30:
+        return False
+    cjk = sum(1 for c in s if "\u4e00" <= c <= "\u9fff")
+    if cjk / len(s) > 0.15:
+        return False
+    tokens = s.split()
+    if len(tokens) < 8:
+        # No spaces at all but long and mostly digits/letters: merged
+        # fraction/footer soup like "1xy-10-2xy-10-2-1xy-101-2-1-2".
+        alnum = sum(c.isalnum() for c in s)
+        return alnum / len(s) > 0.7 and sum(c.isdigit() for c in s) >= 8
+    short = sum(1 for t in tokens if len(t) <= 2)
+    return short / len(tokens) > 0.7
+
+
+def _is_garbled(q):
+    parts = [q.get("question", "")] + list(q.get("options", {}).values())
+    text = " ".join(parts)
+    if FURNITURE_RE.search(text):
+        return True
+    if any("\ue000" <= c <= "\uf8ff" for c in text):  # private-use glyphs
+        return True
+    if any(_is_soup(p) for p in parts):
+        return True
+    # One option far longer than the rest with little CJK: merged
+    # figure/footer text (legit long Chinese options keep CJK density).
+    opts = [clean(v) for v in q.get("options", {}).values() if clean(v)]
+    if len(opts) == 4:
+        lens = sorted(len(o) for o in opts)
+        longest = max(opts, key=len)
+        cjk = sum(1 for c in longest if "\u4e00" <= c <= "\u9fff")
+        if lens[3] >= 40 and lens[3] > 4 * max(lens[1], 1) \
+                and cjk / max(len(longest), 1) < 0.15:
+            return True
+    return False
+
+
 def quality_flags(q, page_meta):
     flags = []
     text = " ".join([
@@ -233,6 +295,8 @@ def quality_flags(q, page_meta):
         flags.append("very_short_question_text")
     if "�" in text:
         flags.append("replacement_character")
+    if _is_garbled(q):
+        flags.append("garbled_text_crop_likely")
     symbols = sum(text.count(c) for c in "=<>≤≥√∫∑πθλΩαβγΔ±×÷")
     if symbols >= 3:
         flags.append("formula_heavy_check_original")
@@ -409,8 +473,10 @@ def download(url, dest):
 CROP_DPI = 160
 CROP_QUALITY = 78
 CROP_MARGIN_X = 40        # pt inset from each page edge
-CROP_TOP = 42             # pt skipped at page top (header furniture)
-CROP_BOTTOM = 42          # pt skipped at page bottom (footer furniture)
+CROP_TOP = 62             # pt skipped at page top (header furniture:
+                          # 年四技/第X頁/共同科目/共X頁 lines end ~54pt)
+CROP_BOTTOM = 58          # pt skipped at page bottom (footer furniture;
+                          # red 公告試題僅供參考 starts ~52pt from bottom)
 GROUP_MARKER_RE = re.compile(
     r"第\s*(\d{1,2})\s*[-－~～至]\s*(\d{1,2})\s*題")
 GROUP_WORDS = ("題組", "閱讀", "依據", "請閱讀", "下文", "文章", "克漏字",
@@ -565,6 +631,13 @@ def render_crop(doc, parts, dest):
     for im in images:
         canvas.paste(im, (0, y))
         y += im.height
+    # White-out the red 公告試題僅供參考 footer stamp (content is black).
+    raw = bytearray(canvas.tobytes())
+    for i in range(0, len(raw), 3):
+        if raw[i] > 150 and raw[i] - raw[i + 1] > 60 \
+                and raw[i] - raw[i + 2] > 60:
+            raw[i] = raw[i + 1] = raw[i + 2] = 255
+    canvas = Image.frombytes("RGB", canvas.size, bytes(raw))
     # Trim surrounding white, keep a small pad.
     gray = canvas.convert("L").point(lambda v: 0 if v > 248 else 255)
     bbox = gray.getbbox()

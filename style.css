@@ -860,3 +860,37 @@ body {
   border-radius: 8px;
   background: #fff;
 }
+
+/* 有裁圖的題目：選項只顯示字母，大按鈕方便點選 */
+.options-list.image-options {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.65rem;
+}
+.option-label.letter-only {
+  align-items: center;
+  justify-content: center;
+  padding: 1rem 0.5rem;
+  min-height: 3.5rem;
+}
+.option-label.letter-only input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.option-label.letter-only {
+  position: relative;
+}
+.option-letter {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+.option-label.letter-only.selected .option-letter {
+  color: var(--primary);
+}
+@media (max-width: 480px) {
+  .options-list.image-options {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

@@ -439,9 +439,9 @@ function renderQuestionNav() {
   });
 }
 
-function questionImageHtml(q) {
+function questionImageHtml(q, opts = {}) {
   const imgs = [];
-  if (q.groupImage) imgs.push([q.groupImage, "題組圖表（官方原卷裁切）"]);
+  if (q.groupImage && !opts.hideGroupImage) imgs.push([q.groupImage, "題組圖表（官方原卷裁切）"]);
   if (q.image) imgs.push([q.image, `第 ${q.number} 題圖表（官方原卷裁切）`]);
   return imgs.map(([src, alt]) => `
     <a class="question-image-link" href="${src}" target="_blank" rel="noopener" title="點圖放大">
@@ -449,14 +449,25 @@ function questionImageHtml(q) {
     </a>`).join("");
 }
 
-function buildQuestionCardHtml(q, idx, showPager) {
+function buildQuestionCardHtml(q, idx, showPager, opts = {}) {
   const selected = state.answers[q.number] || "";
-  const groupHtml = q.groupStem
+  // 有題目裁圖時，裁圖已含完整題幹與選項，隱藏擷取的亂碼文字，只留字母按鈕作答。
+  const hasCrop = Boolean(q.image);
+  // 題組文字只在沒有題組裁圖時顯示（有圖時文字多為亂碼且與圖重複）。
+  const groupHtml = q.groupStem && !q.groupImage
     ? `<div class="group-stem-box">${formatQuestionText(q.groupStem)}</div>`
     : "";
 
   const optionsHtml = ["A", "B", "C", "D"].map((key) => {
     const isSel = selected === key;
+    if (hasCrop) {
+      return `
+      <label class="option-label letter-only ${isSel ? "selected" : ""}" aria-label="選項 ${key}">
+        <input type="radio" name="q_${q.number}" value="${key}" ${isSel ? "checked" : ""} data-qnum="${q.number}" />
+        <span class="option-letter">${key}</span>
+      </label>
+    `;
+    }
     return `
       <label class="option-label ${isSel ? "selected" : ""}">
         <input type="radio" name="q_${q.number}" value="${key}" ${isSel ? "checked" : ""} data-qnum="${q.number}" />
@@ -477,13 +488,13 @@ function buildQuestionCardHtml(q, idx, showPager) {
   return `
     <article id="q-card-${idx}" class="question-card">
       ${groupHtml}
-      ${questionImageHtml(q)}
+      ${questionImageHtml(q, opts)}
       ${(q.qualityFlags && q.qualityFlags.length) ? `<div class="figure-note">${q.image || q.groupImage ? "上圖為官方原卷裁切，點圖可放大；" : "本題含圖表／公式或圖片選項，文字擷取可能不完整，請"}對照 <a href="${state.currentExam.sourceExamPdf}" target="_blank" rel="noopener">官方原卷 PDF</a>（第 ${(q.sourcePages || []).join("、")} 頁）。</div>` : ""}
       <div class="question-header">
         <span class="question-num-badge">第 ${q.number} 題</span>
       </div>
-      <div class="question-stem">${formatQuestionText(q.question)}</div>
-      <div class="options-list">${optionsHtml}</div>
+      ${hasCrop ? "" : `<div class="question-stem">${formatQuestionText(q.question)}</div>`}
+      <div class="options-list${hasCrop ? " image-options" : ""}">${optionsHtml}</div>
       ${pagerHtml}
     </article>
   `;
@@ -496,7 +507,13 @@ function renderQuestionArea() {
   if (state.viewMode === "single") {
     container.innerHTML = buildQuestionCardHtml(qs[state.currentIndex], state.currentIndex, true);
   } else {
-    container.innerHTML = qs.map((q, idx) => buildQuestionCardHtml(q, idx, false)).join("");
+    // 全卷瀏覽：同一題組圖只在該題組第一題顯示，避免每題重複同一張圖。
+    let prevGroupImage = "";
+    container.innerHTML = qs.map((q, idx) => {
+      const hideGroupImage = Boolean(q.groupImage) && q.groupImage === prevGroupImage;
+      prevGroupImage = q.groupImage || "";
+      return buildQuestionCardHtml(q, idx, false, { hideGroupImage });
+    }).join("");
   }
 
   container.querySelectorAll('input[type="radio"]').forEach((input) => {
@@ -616,9 +633,11 @@ async function handleSubmitExam() {
     wrongContainer.innerHTML = `<div class="alert" style="background:var(--success-light);color:var(--success);border:1px solid #bbf7d0;">恭喜滿分！本次測驗沒有錯題。</div>`;
   } else {
     wrongContainer.innerHTML = wrongList.map((w) => {
-      const selText = w.selected === "未作答" ? "未作答" : `(${w.selected}) ${w.options[w.selected] || ""}`;
+      // 有裁圖時選項文字多為亂碼，答案只顯示字母，內容看圖即可。
+      const selText = w.selected === "未作答" ? "未作答"
+        : w.image ? `(${w.selected})` : `(${w.selected}) ${w.options[w.selected] || ""}`;
       const corrAnsLabel = formatOfficialAnswer(w.correct);
-      const corrText = w.correct.length === 1 && w.options[w.correct]
+      const corrText = !w.image && w.correct.length === 1 && w.options[w.correct]
         ? `(${w.correct}) ${w.options[w.correct]}`
         : corrAnsLabel;
       return `
@@ -626,9 +645,9 @@ async function handleSubmitExam() {
           <div class="wrong-item-header">
             <span class="question-num-badge">第 ${w.number} 題</span>
           </div>
-          ${w.groupStem ? `<div class="group-stem-box">${formatQuestionText(w.groupStem)}</div>` : ""}
+          ${w.groupStem && !w.groupImage ? `<div class="group-stem-box">${formatQuestionText(w.groupStem)}</div>` : ""}
           ${questionImageHtml(w)}
-          <div class="question-stem" style="margin-bottom:0.5rem;">${formatQuestionText(w.fullQuestion)}</div>
+          ${w.image ? "" : `<div class="question-stem" style="margin-bottom:0.5rem;">${formatQuestionText(w.fullQuestion)}</div>`}
           <div class="wrong-answers-row">
             <span class="ans-pill ans-wrong">您的答案：${formatQuestionText(selText)}</span>
             <span class="ans-pill ans-correct">標準答案：${formatQuestionText(corrText)}</span>
@@ -801,9 +820,10 @@ function renderHistoryView() {
                     <div class="record-detail-box">
                       ${wrongs.map((w) => `
                         <div style="margin-bottom:0.5rem;">
-                          <strong>第 ${w.number} 題</strong>：${formatQuestionText(w.summary || "")}
+                          <strong>第 ${w.number} 題</strong>${w.image ? "" : `：${formatQuestionText(w.summary || "")}`}
                           <span class="ans-pill ans-wrong">選：${escapeHtml(w.selected)}</span>
                           <span class="ans-pill ans-correct">答：${escapeHtml(formatOfficialAnswer(w.correct || ""))}</span>
+                          ${questionImageHtml(w)}
                         </div>
                       `).join("")}
                     </div>
@@ -852,7 +872,7 @@ function renderHistoryView() {
           <span class="muted">${escapeHtml(m.timestamp)}</span>
         </div>
         ${questionImageHtml(m)}
-        <div class="question-stem" style="margin-bottom:0.5rem;">${formatQuestionText(m.summary || "")}</div>
+        ${m.image ? "" : `<div class="question-stem" style="margin-bottom:0.5rem;">${formatQuestionText(m.summary || "")}</div>`}
         <div class="wrong-answers-row">
           <span class="ans-pill ans-wrong">當時作答：${escapeHtml(m.selected)}</span>
           <span class="ans-pill ans-correct">標準答案：${escapeHtml(formatOfficialAnswer(m.correct || ""))}</span>

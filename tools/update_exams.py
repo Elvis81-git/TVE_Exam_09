@@ -108,8 +108,46 @@ def source_key(cat, subj):
     return SHARED_SOURCE.get((cat, subj), (cat, subj))
 
 
+# Circled/enclosed markers (①②③, Ⓐ, ㊑...) carry meaning in stems
+# and combination options, but NFKC folds them to bare digits/letters
+# (115 商業與管理群專業一 Q8: "上述①甲公司...②乙公司" and options
+# "(A)①1.1、②$160,000" became "上述1甲公司...2乙公司" /
+# "1 1.1、2$160,000", the marker digit glued to the following
+# number). Park them in supplementary private-use codepoints during
+# normalization, then restore. Parenthesized forms like ⑴/⒈ are
+# deliberately left to NFKC: "(1)"/"1." stay readable.
+_PRESERVE_NFKC = (
+    (0x2460, 0x2473),  # ①-⑳
+    (0x24B6, 0x24E9),  # Ⓐ-ⓩ
+    (0x24EA, 0x24EA),  # ⓪
+    (0x24F5, 0x24FE),  # ⓵-⓾
+    (0x2776, 0x2793),  # dingbat circled digits
+    (0x3200, 0x32FF),  # enclosed CJK (㊑, ㈱...)
+)
+_PARK_BASE = 0xF0000
+
+
+def _park_enclosed(text):
+    return "".join(
+        chr(_PARK_BASE + ord(c))
+        if any(lo <= ord(c) <= hi for lo, hi in _PRESERVE_NFKC) else c
+        for c in text)
+
+
+def _unpark_enclosed(text):
+    out = []
+    for c in text:
+        orig = ord(c) - _PARK_BASE
+        if any(lo <= orig <= hi for lo, hi in _PRESERVE_NFKC):
+            out.append(chr(orig))
+        else:
+            out.append(c)
+    return "".join(out)
+
+
 def clean(text):
-    text = unicodedata.normalize("NFKC", text or "")
+    text = _unpark_enclosed(
+        unicodedata.normalize("NFKC", _park_enclosed(text or "")))
     text = text.replace("\u00ad", "").replace("ˉ", " ")
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r"\n{3,}", "\n\n", text)

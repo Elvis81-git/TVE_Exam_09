@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T09:39:27.833354+00:00",
+  "generatedAt": "2026-12-15T11:05:36.924839+00:00",
   "source": "https://web1.tcte.edu.tw/EXAM/{year}_4y/",
   "years": [
     "112",
@@ -525,7 +525,7 @@
       "subjectFullName": "專業科目(二)",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 45,
+      "flaggedQuestions": 42,
       "path": "data/exams/112-4y-13-2.json"
     },
     {
@@ -1239,7 +1239,7 @@
       "subjectFullName": "專業科目(二)：日文閱讀與翻譯(日語文型練習、",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 7,
+      "flaggedQuestions": 10,
       "path": "data/exams/113-4y-16-2.json"
     },
     {
@@ -1295,7 +1295,7 @@
       "subjectFullName": "專業科目(二)：輪機",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 8,
+      "flaggedQuestions": 9,
       "path": "data/exams/113-4y-18-2.json"
     },
     {
@@ -1911,7 +1911,7 @@
       "subjectFullName": "專業科目(一)：船藝",
       "totalQuestions": 50,
       "examType": "multiple_choice",
-      "flaggedQuestions": 17,
+      "flaggedQuestions": 18,
       "path": "data/exams/114-4y-18-1.json"
     },
     {

@@ -16,11 +16,11 @@
   "qualityFlags": {
     "figure_or_table_reference": 1818,
     "fraction_crop_likely": 382,
-    "page_contains_images": 864,
-    "garbled_text_crop_likely": 608,
-    "superscript_subscript_crop_likely": 1288,
+    "page_contains_images": 863,
+    "garbled_text_crop_likely": 670,
+    "superscript_subscript_crop_likely": 1285,
     "formula_heavy_check_original": 752,
-    "empty_option_text_image_likely": 187,
+    "empty_option_text_image_likely": 188,
     "practical_no_standard_answer": 8
   },
   "problems": [],

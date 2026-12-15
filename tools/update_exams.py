@@ -144,13 +144,19 @@ FURNITURE_RE = re.compile(
 
 
 def strip_page_furniture(text, year):
+    raw_lines = text.splitlines()
+    nonempty = [i for i, x in enumerate(raw_lines) if clean(x)]
+    edge = {nonempty[0], nonempty[-1]} if nonempty else set()
     lines = []
-    for line in text.splitlines():
+    for idx, line in enumerate(raw_lines):
         s = clean(line)
         if not s:
             lines.append("")
             continue
-        if re.fullmatch(r"-?\s*\d+\s*-?", s):
+        # Standalone digit line: page number only at page edge; in the
+        # middle it is usually a superscript exponent (e.g. 115 math(A)
+        # Q15 options' "5" on its own line) and must not be deleted.
+        if idx in edge and re.fullmatch(r"-?\s*\d+\s*-?", s):
             continue
         if re.fullmatch(r"第\s*\d+\s*頁.*", s):
             continue
@@ -180,10 +186,29 @@ def pdf_pages(path):
             w, h = abs(bbox[2] - bbox[0]), abs(bbox[3] - bbox[1])
             if w >= 35 and h >= 25:
                 images.append({"width": round(w, 1), "height": round(h, 1)})
+        # Super/subscript spans: body text is ~12pt, exponents/indices
+        # are ~7pt. Text extraction displaces or drops them (115
+        # math(A) Q15: 100(0.88)^5 extracts as "100(0.88 )"), so record
+        # their positions to flag affected questions for crop images.
+        script_spans = []
+        for block in page.get_text("dict")["blocks"]:
+            if block.get("type") != 0:
+                continue
+            for line in block["lines"]:
+                for s in line["spans"]:
+                    t = clean(s["text"])
+                    if s["size"] <= 9.5 and t and len(t) <= 4 \
+                            and t not in {"ˉ", "-", "−"}:
+                        script_spans.append({
+                            "text": t, "x0": s["bbox"][0],
+                            "y0": s["bbox"][1],
+                            "column": 0 if s["bbox"][0] < page.rect.width / 2 else 1,
+                        })
         pages.append({
             "number": i, "text": page.get_text("text"),
             "textSorted": page.get_text("text", sort=True),
             "images": images, "drawings": len(page.get_drawings()),
+            "scriptSpans": script_spans,
         })
     return pages
 
@@ -226,6 +251,33 @@ def option_sequence(body):
     return sorted(first.values(), key=lambda m: m.start())
 
 
+def _strip_trailing_figure_labels(raw_d, other_options):
+    """Figure label text often sits at the end of a page's text layer,
+    after the last question's (D) option (e.g. 115 math(A) Q12:
+    "(D) 35" followed by Q11 figure labels "x / y / 輸入密碼").
+    Strip such a tail only when it is clearly label-like: short lines,
+    no sentence punctuation, contains a CJK word or single-char labels,
+    while (A)-(C) and the (D) head are all short complete options."""
+    lines = [clean(x) for x in raw_d.splitlines() if clean(x)]
+    if len(lines) < 2:
+        return raw_d
+    head, tail = lines[0], lines[1:]
+    others = [clean(v) for v in other_options.values()]
+    if not others or any(not o or len(o) > 20 for o in others):
+        return raw_d
+    if len(head) > 20 or head[-1] in "=+−-×÷/<>≤≥":
+        return raw_d
+    tail_text = "".join(tail)
+    if any(len(x) > 8 for x in tail) or len(tail_text) > 24:
+        return raw_d
+    if re.search(r"[。？！；：、]", tail_text):
+        return raw_d
+    cjk = sum(1 for c in tail_text if "\u4e00" <= c <= "\u9fff")
+    if cjk < 2 and not all(len(x) == 1 for x in tail):
+        return raw_d
+    return head
+
+
 def split_options(body):
     seq = option_sequence(body)
     if len(seq) != 4:
@@ -234,7 +286,11 @@ def split_options(body):
     options = {}
     for i, m in enumerate(seq):
         end = seq[i + 1].start() if i < 3 else len(body)
-        options[m.group(1)] = join_lines(body[m.end():end])
+        raw = body[m.end():end]
+        if m.group(1) == "D":
+            raw = _strip_trailing_figure_labels(
+                raw, {k: v for k, v in options.items()})
+        options[m.group(1)] = join_lines(raw)
     return question, options, list(options)
 
 
@@ -276,6 +332,40 @@ def _is_garbled(q):
         cjk = sum(1 for c in longest if "\u4e00" <= c <= "\u9fff")
         if lens[3] >= 40 and lens[3] > 4 * max(lens[1], 1) \
                 and cjk / max(len(longest), 1) < 0.15:
+            return True
+    # Figure caption leaked at the end of an option, e.g.
+    # "...順序為視點 → 投影面 → 物體 右側視圖" or "...1→3→6 圖 ( 十一 )".
+    for opt in q.get("options", {}).values():
+        o = clean(opt)
+        if len(o) > 12 and re.search(
+                r"\s[圖表]\s*[（(][一二三四五六七八九十\d]+[）)]\s*$", o):
+            return True
+        if len(o) > 15 and re.search(
+                r"\s[\u4e00-\u9fff]{2,6}(視圖|剖面圖|立體圖|示意圖)\s*$", o):
+            return True
+    # (D) far longer than short (A)-(C): trailing figure-label leak that
+    # the stripper could not confidently remove, e.g. "35 x y 輸入密碼".
+    options = q.get("options", {})
+    if len(options) == 4:
+        others = [clean(options.get(k, "")) for k in "ABC"]
+        d = clean(options.get("D", ""))
+        # Only when (A)-(C) are short non-CJK (numeric/letter) options
+        # and (D) gained a CJK tail: legit long Chinese (D) options
+        # have Chinese (A)-(C) too.
+        if all(0 < len(o) <= 8 for o in others) \
+                and not any("\u4e00" <= c <= "\u9fff"
+                            for o in others for c in o) \
+                and len(d) >= 12 \
+                and len(d) > 2.5 * max(len(o) for o in others) \
+                and re.search(r"\s.*[\u4e00-\u9fff]{2,}", d):
+            return True
+    # Superscript exponent displaced to the front of an option, e.g.
+    # "5 100(0.88 )" for 100(0.88)^5, or inside the parenthesis
+    # "100(0.88 5 )".
+    for opt in q.get("options", {}).values():
+        o = clean(opt)
+        if re.match(r"^\d{1,2}\s+\d+\s*\(", o) or re.search(
+                r"\(\s*[\d.]+\s+\d{1,2}\s*\)", o):
             return True
     return False
 
@@ -572,6 +662,48 @@ def find_question_markers(lines, questions, practical=False):
     return markers
 
 
+def flag_script_questions(pdf_path, pages, questions):
+    """Flag questions whose region contains super/subscript spans.
+
+    Extraction displaces exponents (100(0.88)^5 -> "100(0.88 )" or
+    "5 100(0.88 )"), so these questions need a crop image for students
+    to see the original. Returns count newly flagged."""
+    doc = fitz.open(pdf_path)
+    try:
+        lines = pdf_lines(doc)
+    finally:
+        doc.close()
+    markers = find_question_markers(lines, questions)
+    if not markers:
+        return 0
+    ordered = sorted(markers.items(), key=lambda kv: kv[1]["key"])
+    bounds = {}
+    for i, (n, line) in enumerate(ordered):
+        end_key = ordered[i + 1][1]["key"] if i + 1 < len(ordered) \
+            else (10 ** 9, 9, 1e9)
+        bounds[n] = (line["key"], end_key)
+    spans = []
+    for p in pages:
+        for s in p.get("scriptSpans", []):
+            # pdf_lines pages are 0-based; page numbers here are 1-based.
+            spans.append(((p["number"] - 1, s["column"], round(s["y0"], 1)), s))
+    newly = 0
+    for q in questions:
+        if q["number"] not in bounds:
+            continue
+        start_key, end_key = bounds[q["number"]]
+        # Ignore the reference-formula box before Q1 (its spans sit
+        # above the Q1 marker, so the range check already excludes
+        # them) and figure-axis labels are fine to flag: crop helps.
+        if any(start_key <= k < end_key for k, _ in spans):
+            flags = q.setdefault("qualityFlags", [])
+            if "superscript_subscript_crop_likely" not in flags:
+                flags.append("superscript_subscript_crop_likely")
+                flags.sort()
+                newly += 1
+    return newly
+
+
 def find_group_markers(lines):
     """Lines announcing a question group, e.g. 閱讀下文，回答第47-48題."""
     out = []
@@ -850,6 +982,7 @@ def build_year(year, cache, jobs=8, image_cache=None):
                          sum(1 for q in qs if q["qualityFlags"]))
                 variants.append((score, qs))
             questions = min(variants, key=lambda x: x[0])[1]
+            flag_script_questions(paths[exam_name], pages, questions)
         title = (f"{year}學年度 共同科目 {short}" if cat == "00"
                  else f"{year}學年度 {CATEGORIES[cat]} {short}")
         exam = {

@@ -400,6 +400,31 @@ def _is_garbled(q):
         if re.match(r"^\d{1,2}\s+\d+\s*\(", o) or re.search(
                 r"\(\s*[\d.]+\s+\d{1,2}\s*\)", o):
             return True
+    # Displaced exponents / coefficient soup in the stem. Content-order
+    # extraction moves super/subscripts away from their base (115
+    # math(A) Q21: "(x-2)^2+(y+2)^2=4, L:3x-4y+1=0" extracts as
+    # "2 2 ( 2) ( 2) 4 x y - + + = ... 3 4 1 0 x y - + + ="), and
+    # sorted extraction leaves them trailing ("( x - 2) 2 + ...",
+    # "x 2 + y 2 = 25"). Either way the printed formula is not
+    # faithfully readable, so flag for a crop image. Patterns are
+    # math-specific; audited against 112-115 (8,148 questions) with
+    # hits essentially only in math/engineering/chemistry stems.
+    stem = "\n".join([q.get("groupStem", ""), q.get("question", "")])
+    if re.search(r"(?:\b\d{1,2}\s+){2,}\(", stem):
+        return True  # exponent cluster before formula: "2 2 ( 2)..."
+    if re.search(r"(?:\b\d\b\s+){2,}(?:[a-zA-Z]{1,2}\s+){1,3}"
+                 r"[+\-−–]\s*[+\-−–]?\s*=", stem):
+        return True  # coefficients separated: "3 4 1 0 x y - + + ="
+    if re.search(r"\)\s*\d{1,2}\s*[+\-−–=]", stem):
+        return True  # trailing exponent: "( x - 2) 2 + ..."
+    if re.search(r"\b[a-z]\s+\d\s*[+\-−–=]", stem):
+        return True  # trailing exponent: "x 2 + y 2 = 25"
+    if re.search(r"[=<>≤≥]\s*[+\-−–]?\s*[，。、；,](?!\d)", stem):
+        return True  # missing operand: "alpha*beta = ,", "i = -。" (root lost)
+    if re.search(r"\(\s*\d+\s*\)\s*\(\s*\d+\s*\)", stem):
+        return True  # variables displaced out: "( 2) ( 2) x y"
+    if re.search(r"\(\s*\)\s*[fg]\s*[a-z]\b", stem):
+        return True  # function displaced: "( ) f x" for f(x)
     # Duplicate options (whitespace-insensitive): extraction lost the
     # distinguishing part (fraction bar, exponent, sign, waveform).
     # Legitimately identical options are vanishingly rare, and a crop
@@ -734,11 +759,21 @@ def flag_script_questions(pdf_path, pages, questions):
     if not markers:
         return 0
     ordered = sorted(markers.items(), key=lambda kv: kv[1]["key"])
+    # A superscript on the question's first line sits above that
+    # line's top edge (115 math(A) Q21: exponent spans at y=673.5,
+    # marker line at y=674.4), so a bound starting exactly at the
+    # marker assigns first-line scripts to the *previous* question
+    # and Q21 got no flag. Start each range a few points above the
+    # marker instead; line spacing is ~20pt, so 8pt cannot reach
+    # the previous question's last line. Ranges partition at the
+    # next question's adjusted start, so no span is double-counted.
+    starts = [(n, (line["page"], line["column"], line["key"][2] - 8))
+              for n, line in ordered]
     bounds = {}
-    for i, (n, line) in enumerate(ordered):
-        end_key = ordered[i + 1][1]["key"] if i + 1 < len(ordered) \
+    for i, (n, start_key) in enumerate(starts):
+        end_key = starts[i + 1][1] if i + 1 < len(starts) \
             else (10 ** 9, 9, 1e9)
-        bounds[n] = (line["key"], end_key)
+        bounds[n] = (start_key, end_key)
     spans = []
     for p in pages:
         for s in p.get("scriptSpans", []):

@@ -952,3 +952,63 @@ button {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* ===== 畫筆計算工具 ===== */
+.draw-toggle-btn {
+  position: fixed; right: 16px; bottom: 20px; z-index: 900;
+  min-height: 52px; padding: 12px 20px; border: none; border-radius: 999px;
+  background: var(--primary); color: #fff; font-size: 1rem; font-weight: 700;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.28); cursor: pointer;
+  white-space: nowrap; touch-action: manipulation;
+}
+.draw-toggle-btn:hover { background: var(--primary-hover); }
+.draw-canvas {
+  position: fixed; inset: 0; z-index: 890;
+  width: 100%; height: 100%;
+  touch-action: none; /* drawing must not scroll the page */
+  cursor: crosshair;
+}
+.draw-toolbar {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+  z-index: 910; display: flex; align-items: center; gap: 8px;
+  flex-wrap: wrap; justify-content: center;
+  max-width: calc(100vw - 16px); padding: 10px 12px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; box-shadow: 0 8px 28px rgba(15, 23, 42, 0.25);
+}
+.draw-toolbar.hidden, .draw-canvas.hidden, .draw-toggle-btn.hidden {
+  display: none;
+}
+.draw-tool-btn, .draw-size-btn {
+  min-width: 52px; min-height: 48px; padding: 8px 12px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface-alt); color: var(--text);
+  font-size: 0.95rem; font-weight: 600; cursor: pointer;
+  white-space: nowrap; touch-action: manipulation;
+}
+.draw-tool-btn.active, .draw-size-btn.active {
+  background: var(--primary-light); color: var(--primary);
+  border-color: var(--primary);
+}
+.draw-clear-btn { color: var(--danger); }
+.draw-close-btn {
+  background: var(--primary); color: #fff; border-color: var(--primary);
+}
+.draw-palette, .draw-sizes { display: inline-flex; gap: 6px; align-items: center; }
+.draw-color-btn {
+  width: 40px; height: 40px; border-radius: 50%;
+  border: 3px solid transparent; cursor: pointer; padding: 0;
+  touch-action: manipulation;
+}
+.draw-color-btn.active {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--primary);
+}
+.draw-sep { width: 1px; height: 32px; background: var(--border); }
+@media (max-width: 560px) {
+  .draw-toggle-btn { right: 12px; bottom: 16px; min-height: 50px; }
+  .draw-toolbar { bottom: 12px; gap: 6px; padding: 8px; }
+  .draw-tool-btn, .draw-size-btn { min-width: 46px; min-height: 46px; padding: 6px 8px; }
+  .draw-color-btn { width: 36px; height: 36px; }
+  .draw-sep { display: none; }
+}

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>統測歷屆試題線上練習與錯題紀錄系統</title>
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=6" />
   <script>
     // Apply saved font size before first paint to avoid flash.
     try {
@@ -258,6 +258,34 @@
     </section>
   </main>
 
-  <script src="app.js?v=5"></script>
+    <!-- 畫筆計算工具：浮動按鈕 + 工具列 + 全螢幕畫布（作答時計算用） -->
+  <button id="drawToggleBtn" class="draw-toggle-btn hidden" type="button"
+          aria-pressed="false">✏️ 畫筆計算</button>
+  <div id="drawToolbar" class="draw-toolbar hidden" role="toolbar"
+       aria-label="畫筆計算工具列">
+    <button type="button" class="draw-tool-btn active" data-draw-tool="pen">畫筆</button>
+    <button type="button" class="draw-tool-btn" data-draw-tool="eraser">橡皮擦</button>
+    <span class="draw-sep" aria-hidden="true"></span>
+    <span class="draw-palette" role="group" aria-label="調色盤">
+      <button type="button" class="draw-color-btn active" data-draw-color="#1e293b" style="background:#1e293b" aria-label="黑色"></button>
+      <button type="button" class="draw-color-btn" data-draw-color="#dc2626" style="background:#dc2626" aria-label="紅色"></button>
+      <button type="button" class="draw-color-btn" data-draw-color="#2563eb" style="background:#2563eb" aria-label="藍色"></button>
+      <button type="button" class="draw-color-btn" data-draw-color="#16a34a" style="background:#16a34a" aria-label="綠色"></button>
+      <button type="button" class="draw-color-btn" data-draw-color="#ea580c" style="background:#ea580c" aria-label="橘色"></button>
+      <button type="button" class="draw-color-btn" data-draw-color="#9333ea" style="background:#9333ea" aria-label="紫色"></button>
+    </span>
+    <span class="draw-sep" aria-hidden="true"></span>
+    <span class="draw-sizes" role="group" aria-label="筆粗細">
+      <button type="button" class="draw-size-btn" data-draw-size="2">細</button>
+      <button type="button" class="draw-size-btn active" data-draw-size="4">中</button>
+      <button type="button" class="draw-size-btn" data-draw-size="8">粗</button>
+    </span>
+    <span class="draw-sep" aria-hidden="true"></span>
+    <button type="button" id="drawClearBtn" class="draw-tool-btn draw-clear-btn">一鍵清除</button>
+    <button type="button" id="drawCloseBtn" class="draw-tool-btn draw-close-btn">完成</button>
+  </div>
+  <canvas id="drawCanvas" class="draw-canvas hidden"></canvas>
+
+  <script src="app.js?v=6"></script>
 </body>
 </html>

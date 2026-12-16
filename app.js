@@ -113,6 +113,14 @@ function showView(viewId) {
 
   document.getElementById("navExamBtn").classList.toggle("active", viewId === "selectView" || viewId === "quizView" || viewId === "resultView");
   document.getElementById("navHistoryBtn").classList.toggle("active", viewId === "historyView");
+  // 畫筆計算只在作答與檢討畫面出現；切換畫面時先退出畫筆模式，
+  // 避免畫布擋住新畫面的操作（筆跡保留，重新開啟還在）。
+  const drawBtn = document.getElementById("drawToggleBtn");
+  if (drawBtn) {
+    drawBtn.classList.toggle(
+      "hidden", viewId !== "quizView" && viewId !== "resultView");
+  }
+  if (typeof setDrawMode === "function") setDrawMode(false);
 }
 
 // ============================================================
@@ -194,8 +202,144 @@ function initFontSizeToggle() {
   });
 }
 
+// ============================================================
+// 畫筆計算工具（作答時在畫面上計算／塗寫）
+// 全螢幕透明 canvas 疊在題目上方；關閉時完全不擋作答與捲動，
+// 開啟時 touch-action:none 防止畫圖時捲動頁面。筆跡以 stroke
+// 陣列保存，resize 時依比例重繪；只有「一鍵清除」會清掉。
+// ============================================================
+const drawState = {
+  on: false, tool: "pen", color: "#1e293b", size: 4,
+  strokes: [], current: null, w: 0, h: 0,
+};
+
+function drawCanvasEl() { return document.getElementById("drawCanvas"); }
+
+function resizeDrawCanvas() {
+  const canvas = drawCanvasEl();
+  if (!canvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = window.innerWidth, h = window.innerHeight;
+  const sx = drawState.w ? w / drawState.w : 1;
+  const sy = drawState.h ? h / drawState.h : 1;
+  if (sx !== 1 || sy !== 1) {
+    for (const st of drawState.strokes) {
+      st.points = st.points.map(([x, y]) => [x * sx, y * sy]);
+    }
+  }
+  drawState.w = w; drawState.h = h;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  redrawStrokes();
+}
+
+function redrawStrokes() {
+  const canvas = drawCanvasEl();
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, drawState.w, drawState.h);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const st of drawState.strokes) {
+    ctx.globalCompositeOperation =
+      st.tool === "eraser" ? "destination-out" : "source-over";
+    ctx.strokeStyle = st.color;
+    ctx.lineWidth = st.tool === "eraser" ? st.size * 6 : st.size;
+    ctx.beginPath();
+    st.points.forEach(([x, y], i) => {
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    if (st.points.length === 1) {
+      ctx.lineTo(st.points[0][0] + 0.1, st.points[0][1] + 0.1);
+    }
+    ctx.stroke();
+  }
+  ctx.globalCompositeOperation = "source-over";
+}
+
+function setDrawMode(on) {
+  drawState.on = on;
+  const canvas = drawCanvasEl();
+  const toolbar = document.getElementById("drawToolbar");
+  const toggle = document.getElementById("drawToggleBtn");
+  if (!canvas || !toolbar || !toggle) return;
+  canvas.classList.toggle("hidden", !on);
+  toolbar.classList.toggle("hidden", !on);
+  toggle.classList.toggle("hidden",
+    on || (document.getElementById("quizView").classList.contains("hidden")
+      && document.getElementById("resultView").classList.contains("hidden")));
+  toggle.setAttribute("aria-pressed", on ? "true" : "false");
+  if (on) resizeDrawCanvas();
+}
+
+function initDrawTool() {
+  const canvas = drawCanvasEl();
+  if (!canvas) return;
+  document.getElementById("drawToggleBtn")
+    .addEventListener("click", () => setDrawMode(true));
+  document.getElementById("drawCloseBtn")
+    .addEventListener("click", () => setDrawMode(false));
+  document.getElementById("drawClearBtn").addEventListener("click", () => {
+    drawState.strokes = [];
+    drawState.current = null;
+    redrawStrokes();
+  });
+  document.querySelectorAll("[data-draw-tool]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      drawState.tool = btn.dataset.drawTool;
+      document.querySelectorAll("[data-draw-tool]").forEach((b) =>
+        b.classList.toggle("active", b === btn));
+    });
+  });
+  document.querySelectorAll("[data-draw-color]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      drawState.color = btn.dataset.drawColor;
+      drawState.tool = "pen";
+      document.querySelectorAll("[data-draw-color]").forEach((b) =>
+        b.classList.toggle("active", b === btn));
+      document.querySelectorAll("[data-draw-tool]").forEach((b) =>
+        b.classList.toggle("active", b.dataset.drawTool === "pen"));
+    });
+  });
+  document.querySelectorAll("[data-draw-size]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      drawState.size = Number(btn.dataset.drawSize) || 4;
+      document.querySelectorAll("[data-draw-size]").forEach((b) =>
+        b.classList.toggle("active", b === btn));
+    });
+  });
+  const pos = (e) => [e.clientX, e.clientY];
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!drawState.on) return;
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    drawState.current = {
+      tool: drawState.tool, color: drawState.color,
+      size: drawState.size, points: [pos(e)],
+    };
+    drawState.strokes.push(drawState.current);
+    redrawStrokes();
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!drawState.on || !drawState.current) return;
+    e.preventDefault();
+    const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of events) drawState.current.points.push(pos(ev));
+    redrawStrokes();
+  });
+  const endStroke = () => { drawState.current = null; };
+  canvas.addEventListener("pointerup", endStroke);
+  canvas.addEventListener("pointercancel", endStroke);
+  window.addEventListener("resize", () => {
+    if (drawState.on) resizeDrawCanvas();
+  });
+}
+
 function initApp() {
   initFontSizeToggle();
+  initDrawTool();
   loadExamsData().then(() => {
     bindEvents();
 

@@ -337,9 +337,22 @@ function initDrawTool() {
   });
 }
 
+
+/* 手機直向：題號導覽預設收合，點按展開（桌機永遠展開，見 CSS） */
+function initNavToggle() {
+  const btn = document.getElementById("navToggleBtn");
+  const sidebar = document.getElementById("quizSidebar");
+  if (!btn || !sidebar) return;
+  btn.addEventListener("click", () => {
+    const open = sidebar.classList.toggle("nav-open");
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+}
+
 function initApp() {
   initFontSizeToggle();
   initDrawTool();
+  initNavToggle();
   loadExamsData().then(() => {
     bindEvents();
 

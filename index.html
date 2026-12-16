@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>統測歷屆試題線上練習與錯題紀錄系統</title>
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
   <script>
     // Apply saved font size before first paint to avoid flash.
     try {
@@ -157,14 +157,18 @@
 
       <div class="quiz-layout">
         <!-- 題號快速跳轉導覽列 -->
-        <aside class="quiz-sidebar card">
-          <div class="sidebar-title">題號導覽</div>
+        <aside class="quiz-sidebar card" id="quizSidebar">
+          <button id="navToggleBtn" class="nav-toggle-btn" type="button" aria-expanded="false" aria-controls="navCollapsible">
+            <span>題號導覽</span><span class="nav-toggle-arrow" aria-hidden="true">▸</span>
+          </button>
+          <div id="navCollapsible" class="nav-collapsible">
           <div class="nav-legend">
             <span><i class="dot dot-current"></i>目前</span>
             <span><i class="dot dot-answered"></i>已答</span>
             <span><i class="dot dot-empty"></i>未答</span>
           </div>
           <div id="questionNavGrid" class="question-nav-grid"></div>
+          </div>
         </aside>
 
         <!-- 題目內容區 -->
@@ -286,6 +290,6 @@
   </div>
   <canvas id="drawCanvas" class="draw-canvas hidden"></canvas>
 
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

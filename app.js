@@ -204,14 +204,38 @@ function initFontSizeToggle() {
 
 // ============================================================
 // 畫筆計算工具（作答時在畫面上計算／塗寫）
-// 全螢幕透明 canvas 疊在題目上方；關閉時完全不擋作答與捲動，
+// 全螢幕透明 canvas 疊在題目上方；「完成」後筆記留在畫面上
+// 但 pointer-events:none，完全不擋作答與捲動，可隱藏／顯示；
 // 開啟時 touch-action:none 防止畫圖時捲動頁面。筆跡以 stroke
 // 陣列保存，resize 時依比例重繪；只有「一鍵清除」會清掉。
 // ============================================================
 const drawState = {
   on: false, tool: "pen", color: "#1e293b", size: 4,
-  strokes: [], current: null, w: 0, h: 0,
+  strokes: [], current: null, w: 0, h: 0, notesVisible: true,
 };
+
+function inDrawView() {
+  return !document.getElementById("quizView").classList.contains("hidden")
+    || !document.getElementById("resultView").classList.contains("hidden");
+}
+
+// 「完成」後筆記留在畫面上（不可互動、不擋作答與捲動），
+// 可用「隱藏筆記／顯示筆記」切換；重新開啟畫筆一定顯示。
+function refreshDrawOverlay() {
+  const canvas = drawCanvasEl();
+  const notesBtn = document.getElementById("drawNotesBtn");
+  if (!canvas) return;
+  const showNotes = !drawState.on && drawState.strokes.length > 0
+    && drawState.notesVisible && inDrawView();
+  canvas.classList.toggle("hidden", !(drawState.on || showNotes));
+  canvas.classList.toggle("notes-overlay", showNotes);
+  if (notesBtn) {
+    const showBtn = !drawState.on && drawState.strokes.length > 0 && inDrawView();
+    notesBtn.classList.toggle("hidden", !showBtn);
+    notesBtn.textContent = drawState.notesVisible ? "👁️ 隱藏筆記" : "🙈 顯示筆記";
+    notesBtn.setAttribute("aria-pressed", drawState.notesVisible ? "true" : "false");
+  }
+}
 
 function drawCanvasEl() { return document.getElementById("drawCanvas"); }
 
@@ -261,16 +285,15 @@ function redrawStrokes() {
 
 function setDrawMode(on) {
   drawState.on = on;
+  if (on) drawState.notesVisible = true;
   const canvas = drawCanvasEl();
   const toolbar = document.getElementById("drawToolbar");
   const toggle = document.getElementById("drawToggleBtn");
   if (!canvas || !toolbar || !toggle) return;
-  canvas.classList.toggle("hidden", !on);
   toolbar.classList.toggle("hidden", !on);
-  toggle.classList.toggle("hidden",
-    on || (document.getElementById("quizView").classList.contains("hidden")
-      && document.getElementById("resultView").classList.contains("hidden")));
+  toggle.classList.toggle("hidden", on || !inDrawView());
   toggle.setAttribute("aria-pressed", on ? "true" : "false");
+  refreshDrawOverlay();
   if (on) resizeDrawCanvas();
 }
 
@@ -285,7 +308,15 @@ function initDrawTool() {
     drawState.strokes = [];
     drawState.current = null;
     redrawStrokes();
+    refreshDrawOverlay();
   });
+  const notesBtn = document.getElementById("drawNotesBtn");
+  if (notesBtn) {
+    notesBtn.addEventListener("click", () => {
+      drawState.notesVisible = !drawState.notesVisible;
+      refreshDrawOverlay();
+    });
+  }
   document.querySelectorAll("[data-draw-tool]").forEach((btn) => {
     btn.addEventListener("click", () => {
       drawState.tool = btn.dataset.drawTool;
@@ -333,7 +364,7 @@ function initDrawTool() {
   canvas.addEventListener("pointerup", endStroke);
   canvas.addEventListener("pointercancel", endStroke);
   window.addEventListener("resize", () => {
-    if (drawState.on) resizeDrawCanvas();
+    if (drawState.on || drawState.strokes.length > 0) resizeDrawCanvas();
   });
 }
 

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>統測歷屆試題線上練習與錯題紀錄系統</title>
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="style.css?v=8" />
   <script>
     // Apply saved font size before first paint to avoid flash.
     try {
@@ -265,6 +265,8 @@
     <!-- 畫筆計算工具：浮動按鈕 + 工具列 + 全螢幕畫布（作答時計算用） -->
   <button id="drawToggleBtn" class="draw-toggle-btn hidden" type="button"
           aria-pressed="false">✏️ 畫筆計算</button>
+  <button id="drawNotesBtn" class="draw-notes-btn hidden" type="button"
+          aria-pressed="true">👁️ 隱藏筆記</button>
   <div id="drawToolbar" class="draw-toolbar hidden" role="toolbar"
        aria-label="畫筆計算工具列">
     <button type="button" class="draw-tool-btn active" data-draw-tool="pen">畫筆</button>
@@ -290,6 +292,6 @@
   </div>
   <canvas id="drawCanvas" class="draw-canvas hidden"></canvas>
 
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

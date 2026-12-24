@@ -145,9 +145,20 @@ def _unpark_enclosed(text):
     return "".join(out)
 
 
+_PUA_MAP = {
+    "\uf075": "①", "\uf076": "②", "\uf06e": "●", "\uf06c": "●",
+    "\uf0d7": "·", "\uf061": "α", "\uf062": "β", "\uf071": "θ",
+    "\uf06d": "μ", "\uf073": "σ", "\uf0b0": "°", "\uf0bb": "≈",
+    "\uf0b1": "±", "\uf057": "Ω",
+}
+
+
 def clean(text):
+    text = text or ""
+    for k, v in _PUA_MAP.items():
+        text = text.replace(k, v)
     text = _unpark_enclosed(
-        unicodedata.normalize("NFKC", _park_enclosed(text or "")))
+        unicodedata.normalize("NFKC", _park_enclosed(text)))
     text = text.replace("\u00ad", "").replace("ˉ", " ")
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
@@ -207,9 +218,18 @@ _NEXT_SECTION_RE = re.compile(
 def clean_leakage(text):
     """Cut page-number / next-section leakage from any text field."""
     t = clean_page_numbers(text or "")
-    m = _NEXT_SECTION_RE.search(t)
-    if m and m.start() > 0:
+    for m in _NEXT_SECTION_RE.finditer(t):
+        if m.start() == 0:
+            continue
+        # Group announcement referencing the writing section
+        # (113 國文 Q37-38: "回答37-38 題及「二、寫作測驗」" followed
+        # by the passage) is not leakage; cutting here loses the
+        # whole passage.
+        before = t[max(0, m.start() - 40):m.start()]
+        if "回答" in before and ("及" in before or "「" in before):
+            continue
         t = t[:m.start()]
+        break
     # Trailing roman-numeral section fragment: "so far IV."
     t = re.sub(r"\s+[IVX]{1,4}\s*[.．]\s*$", "", t)
     return clean_page_numbers(t)
@@ -283,6 +303,13 @@ def clean_option_tail(text):
     # Trailing "… 共同科目" header (year already cut above when present).
     t = re.sub(r"[\s\n]+[\u4e00-\u9fffA-Za-z()（）]{1,15}\s*共同科目"
                r"\s*(?:-\s*\d+\s*-?)?\s*$", "", t)
+    # Flattened next-question table absorbed into (D): scheduling
+    # table (112 工程管理二 Q37), cutting table (114 機械二 Q27),
+    # English comparison table (115 外語英語二 Q16).
+    for pat in (r"\s*\d(?:\s+\d){5,}\s*排程編號.*$",
+                r"加工程序\s*①.*$",
+                r"\s*City Primary Management Strategy.*$"):
+        t = re.sub(pat, "", t, flags=re.S)
     # Page-number tails: "- 3-", "-4-", "- 12".
     t = re.sub(r"[\s\n]*-\s*\d{1,2}\s*-\s*$", "", t)
     t = re.sub(r"\n\s*-\s*\d{1,2}\s*$", "", t)
@@ -306,6 +333,10 @@ _CHEM_BLACKLIST = {"B2B", "B2C", "C2C", "O2O", "P2P"}
 def _chem_token_sub(m):
     token = m.group(0)
     if token in _CHEM_BLACKLIST:
+        return token
+    # All-caps acronym + 2-digit number (COP28, FFFF00 hex colour)
+    # is a code, not a chemical formula.
+    if re.fullmatch(r"[A-Z]{3,}\d{2,}", token):
         return token
     parts = re.findall(r"[A-Z][a-z]?|\d+", token)
     if "".join(parts) != token:
@@ -361,12 +392,41 @@ def restore_scripts(text):
     t = re.sub(r"(\d+(?:\.\d+)?\s*)(cm|mm|km|m)([23])"
                r"(?=\s*(?:[，。,;；)）·∙・]|$|[\u4e00-\u9fff]))",
                r"\1\2<sup>\3</sup>", t)
+    # Ion charges flattened into the formula: CrO42– (chromate),
+    # Cr2O72– (dichromate), spaced variants "CrO 42–" / "CrO 4 2 –".
+    t = re.sub(r"(?<![A-Za-z])(CrO|SO|NO|CO|PO|MnO)\s*(\d)\s*([2-9])\s*([–\-])",
+               r"\1<sub>\2</sub><sup>\3–</sup>", t)
+    t = re.sub(r"(?<![A-Za-z])(Cr2O|Cr<sub>2</sub>O)\s*(\d)\s*([2-9])\s*([–\-])",
+               r"Cr<sub>2</sub>O<sub>\2</sub><sup>\3–</sup>", t)
+    t = re.sub(r"(?<![A-Za-z])Al\s*\(\s*OH\s*\)\s*(\d)\s*([–\-])",
+               r"Al(OH)<sub>\1</sub><sup>–</sup>", t)
+    t = re.sub(r"(?<![A-Za-z])Al([23])\s*\+", r"Al<sup>\1+</sup>", t)
+    # Metal ion charges: Cr 3 +, Fe2+, Cu 2 +, Mg2+ ...
+    t = re.sub(r"(?<![A-Za-z])(Cr|Fe|Cu|Zn|Ca|Mg|Ba|Pb|Sn|Mn)\s*([23])\s*\+",
+               r"\1<sup>\2+</sup>", t)
+    # Simple ion charges: Cl– 的含量, Ag+ (aq), NH4+ / NO2– after sub.
+    t = re.sub(r"(?<![A-Za-z0-9])(Cl|Br|OH)([–\-+])(?=\s*(?:\(|的|含量|開始|所需|在|與|、|。|，|\]|$))",
+               r"\1<sup>\2</sup>", t)
+    t = re.sub(r"(?<![A-Za-z0-9])(Ag|Na)(\+)(?=\s*(?:\(|的|濃度|開始|所需|在|與|、|。|，|\]|$))",
+               r"\1<sup>\2</sup>", t)
+    # Rotor resistance R2 / external Rex in motor papers.
+    if "轉子" in t or "電動機" in t:
+        t = re.sub(r"(?<![A-Za-z0-9])Rex(?![A-Za-z0-9])", "R<sub>ex</sub>", t)
+        t = re.sub(r"(?<![A-Za-z0-9])R2(?![A-Za-z0-9])", "R<sub>2</sub>", t)
+    # Rate unit s-1 after a middle dot: M·s-1.
+    t = re.sub(r"([·∙・]\s*)s\s*[-–−]\s*1\b", r"\1s<sup>-1</sup>", t)
+    # Decimal base exponent: (1.02) 2 元 -> (1.02)<sup>2</sup> 元.
+    t = re.sub(r"(\(\s*\d+\.\d+\s*\))\s+([2-9])(?=\s*(?:元|[，。；;]|$))",
+               r"\1<sup>\2</sup>", t)
     # Radical lost before an electrical unit: "220 3 V" for 220√3 V
     # (112 電機類專業二 Q30), options "5 2 A" for 5√2 A. A bare
     # single digit 2-9 between a number and V/A/Ω is the radicand;
     # the √ itself is a vector drawing in these papers.
     t = re.sub(r"(?<![\d.])(\d+(?:\.\d+)?)\s+([2-9])\s+(V|A|Ω)(?![A-Za-z])",
                r"\1√\2 \3", t)
+    # Same for force: "50 2 N" / "500 5 N" (113/115 土木一).
+    t = re.sub(r"(?<![\d.])(\d{2,}(?:\.\d+)?)\s+([2-9])\s+N(?![A-Za-z])",
+               r"\1√\2 N", t)
     # log base: log 10 ( x ) -> log<sub>10</sub>( x )
     t = re.sub(r"\blog\s+(2|3|5|10)\s*\(", r"log<sub>\1</sub>(", t)
     # Chemical formulas, spaced first: C 3 H 8 / C 2 H 6 / CH 4 / CO 2.
@@ -386,11 +446,15 @@ def restore_scripts(text):
     t = re.sub(r"(?<![A-Za-z0-9])H\s+2\s+(O|S)(?![A-Za-z0-9])",
                r"H<sub>2</sub>\1", t)
     # Chemical formulas, compact: CO2, H2SO4, C8H18 (validated elements).
-    t = re.sub(r"(?<![A-Za-z0-9])(?:[A-Z][a-z]?\d*){2,}(?![A-Za-z0-9])",
+    # Coefficient digits may precede the formula: 2H2O(l), 2Ag+.
+    t = re.sub(r"(?<![A-Za-z])(?:[A-Z][a-z]?\d*){2,}(?![A-Za-z0-9])",
                _chem_token_sub, t)
     # Single-element diatomic formulas.
     t = re.sub(r"(?<![A-Za-z0-9])(H|O|N|F|Cl|Br|I)(2)(?![A-Za-z0-9])",
                r"\1<sub>\2</sub>", t)
+    # Ion charge after a subscript: NH<sub>4</sub>+ (aq), NO<sub>2</sub>–.
+    t = re.sub(r"(</sub>)\s*([+–\-])(?=\s*(?:\(|的|在|與|、|。|，|\]|$|開始))",
+               r"\1<sup>\2</sup>", t)
     # Coefficient + variable power: 27t 2 + 52t -> 27t<sup>2</sup> + 52t.
     t = re.sub(r"\b(\d+)([a-z])\s+([2-9])(?=\s*[+\-−=,，。])",
                r"\1\2<sup>\3</sup>", t)
@@ -582,12 +646,16 @@ def pdf_pages(path):
 def subject_full_name(pages, subj, fallback):
     if fallback:
         return fallback
-    first = clean(pages[0]["text"]) if pages else ""
-    m = re.search(r"專業科目\s*[（(]([一二])[）)]\s*[:：]?\s*([^\n【]{2,90})", first)
+    first = pages[0]["text"] if pages else ""
+    # Subject list wraps to a second cover line (…數位科技概論、\n
+    # 數位科技應用); capture across lines up to the notes block.
+    m = re.search(r"專業科目\s*[（(]([一二])[）)]\s*[:：]?\s*(.{2,120}?)(?=【|注意事項|$)",
+                  first, re.S)
     if m:
-        name = clean(m.group(2)).replace(" ", "")
-        name = re.split(r"【|注意事項", name)[0]
-        return f"專業科目({m.group(1)})：{name}"
+        name = clean(m.group(2)).replace(" ", "").replace("\n", "")
+        name = name.strip("、，,")
+        if name:
+            return f"專業科目({m.group(1)})：{name}"
     return "專業科目(一)" if subj == "1" else "專業科目(二)"
 
 
@@ -1008,9 +1076,11 @@ def parse_questions(pages, year, expected, text_key="text"):
     questions, pending_group, group_range = [], "", None
     if starts:
         preamble = clean(full[:starts[0][1]])
+        if "參考公式" in preamble or "參考數值" in preamble:
+            preamble = ""
         if len(preamble) > 120:
             pending_group = preamble
-            m = re.search(r"第\s*(\d+)\s*[-－~至]\s*(\d+)\s*題", preamble)
+            m = re.search(r"第?\s*(\d+)\s*[-－–−~～至]\s*(\d+)\s*題", preamble)
             group_range = (int(m.group(1)), int(m.group(2))) if m else None
     for idx, (n, a, b) in enumerate(starts):
         end = starts[idx + 1][1] if idx + 1 < len(starts) else len(full)
@@ -1053,9 +1123,13 @@ def parse_questions(pages, year, expected, text_key="text"):
             "_optionsFound": found,
             "sourcePages": sorted({page_at(a), page_at(max(a, end - 1))}),
         })
+        if trailing and len(trailing) < 40 and not re.search(
+                r"回答|閱讀|依據|題組", trailing) and re.fullmatch(
+                r"[A-Za-z0-9\s圖表()（）一二三四五六七八九十IVX]+", trailing):
+            trailing = ""
         if trailing:
             pending_group = trailing
-            m = re.search(r"第\s*(\d+)\s*[-－~至]\s*(\d+)\s*題", trailing)
+            m = re.search(r"第?\s*(\d+)\s*[-－–−~～至]\s*(\d+)\s*題", trailing)
             group_range = (int(m.group(1)), int(m.group(2))) if m else None
         elif group_range is None and questions[-1]["question"].strip() \
                 and not questions[-1]["question"].startswith("請依短文"):
@@ -1147,7 +1221,7 @@ CROP_TOP = 62             # pt skipped at page top (header furniture:
 CROP_BOTTOM = 58          # pt skipped at page bottom (footer furniture;
                           # red 公告試題僅供參考 starts ~52pt from bottom)
 GROUP_MARKER_RE = re.compile(
-    r"第\s*(\d{1,2})\s*[-－~～至]\s*(\d{1,2})\s*題")
+    r"第?\s*(\d{1,2})\s*[-－–−~～至]\s*(\d{1,2})\s*題")
 GROUP_WORDS = ("題組", "閱讀", "依據", "請閱讀", "下文", "文章", "克漏字",
                "文意選填", "段落重組", "▲", "●", "短文", "下表", "下圖")
 PRACTICAL_MARKER_RE = re.compile(r"^\s*第([一二])題\s*[:：]")
@@ -1331,7 +1405,7 @@ def _segment_parts(doc, start, end):
     if end is None:
         ep, ey = last, doc[last].rect.height - CROP_BOTTOM
     else:
-        ep, ey = end["page"], end["y0"] - 4
+        ep, ey = end["page"], end["y0"] - 1
     if ep < sp or (ep == sp and ey <= sy):
         # Two-column wrap or bad boundary: take to the page bottom.
         ep, ey = sp, doc[sp].rect.height - CROP_BOTTOM
@@ -1345,7 +1419,7 @@ def _segment_parts(doc, start, end):
     return parts
 
 
-def render_crop(doc, parts, dest):
+def render_crop(doc, parts, dest, x_frac=(0.0, 1.0)):
     """Render segment slices, stitch vertically, trim, save WebP."""
     if not parts or sum(y1 - y0 for _, y0, y1 in parts) > 2600:
         return False
@@ -1353,8 +1427,10 @@ def render_crop(doc, parts, dest):
     images = []
     for pno, y0, y1 in parts:
         page = doc[pno]
-        clip = fitz.Rect(CROP_MARGIN_X, y0,
-                         page.rect.width - CROP_MARGIN_X, y1)
+        clip = fitz.Rect(
+            max(CROP_MARGIN_X, page.rect.width * x_frac[0]), y0,
+            min(page.rect.width - CROP_MARGIN_X,
+                page.rect.width * x_frac[1]), y1)
         pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip)
         images.append(Image.frombytes(
             "RGB", (pix.width, pix.height), pix.samples))
@@ -1402,6 +1478,148 @@ def _valid_image(path):
     return False
 
 
+
+# --- Extra defect classes found by the 2026-12-24 full rescan ---------
+# These run after the extraction variant is chosen, so new flags do
+# not flip a paper to the other extraction order.
+
+def _cid_garbled(text):
+    """Whole-question CID/Big5 garble (112 家政生活二 Q1/Q7/...):
+    dense rare-CJK/Hangul/radical-block glyphs. Kana and zhuyin are
+    legitimate and excluded; threshold audited on 8,148 questions
+    (exactly the 8 known garbled questions, no false positives)."""
+    if not text:
+        return False
+    def bad(c):
+        o = ord(c)
+        return (0x3400 <= o <= 0x4DBF or 0x31C0 <= o <= 0x31EF
+                or 0xA000 <= o <= 0xA4FF or 0xAC00 <= o <= 0xD7AF
+                or 0x2E80 <= o <= 0x2FFF or 0x31A0 <= o <= 0x31BF
+                or c == "\ufffd")
+    return sum(bad(c) for c in text) / max(len(text), 1) > 0.15
+
+
+def flag_extra_questions(questions):
+    for q in questions:
+        flags = q.setdefault("qualityFlags", [])
+        text = q.get("question", "") + " " + " ".join(
+            q.get("options", {}).values())
+        if _cid_garbled(text) and "garbled_text_crop_likely" not in flags:
+            flags.append("garbled_text_crop_likely")
+        # Side-box / side-figure references FIGURE_WORDS misses:
+        # 右框/下框/右圖/甲圖/乙表/對聯 (國文 papers).
+        if re.search(r"右框|下框|上框|右圖|左圖|甲圖|乙表|對聯",
+                     q.get("question", "")) \
+                and "figure_or_table_reference" not in flags:
+            flags.append("figure_or_table_reference")
+        # PUA glyphs in the group stem (notes/dialogue columns):
+        # the stem needs a group crop, not just the question.
+        gs = q.get("groupStem", "")
+        if any("\ue000" <= c <= "\uf8ff" for c in gs):
+            q["_forceGroupCrop"] = q.get("_forceGroupCrop") or "segment"
+            if "garbled_text_crop_likely" not in flags:
+                flags.append("garbled_text_crop_likely")
+        # Announcement-only group stem: the passage sits in a side
+        # column or after the announcement and never reached the
+        # stem, so crop the group region.
+        if gs and len(gs) < 50 and "回答" in gs:
+            q["_forceGroupCrop"] = q.get("_forceGroupCrop") or "auto"
+        flags.sort()
+    return questions
+
+
+# Per-exam overrides for defects no general rule can prove. Kept in
+# the parser so auto-updates reapply them instead of reverting.
+FORCE_CROP = {
+    "112-4y-13-2": {1, 7, 12, 17, 21, 27, 46, 47},
+    "112-4y-00-c": {4, 13},
+    "113-4y-00-c": {6, 22},
+    "114-4y-00-c": {2, 16, 28, 30},
+    "115-4y-00-c": {4, 19, 27},
+    "114-4y-00-mc": {1, 4},
+    "114-4y-13-2": {29},
+}
+# (exam, first, last) -> crop mode: segment | right | auto
+FORCE_GROUP_CROP = {
+    ("114-4y-00-c", 16, 19): "segment",
+    ("114-4y-00-c", 24, 27): "segment",
+    ("112-4y-00-c", 22, 23): "segment",
+    ("115-4y-00-c", 16, 18): "segment",
+    ("115-4y-00-c", 31, 34): "segment",
+    ("113-4y-13-2", 49, 50): "segment",
+    ("114-4y-08-1", 49, 50): "segment",
+    ("114-4y-13-2", 41, 43): "segment",
+    ("115-4y-05-1", 47, 48): "segment",
+    ("115-4y-18-1", 35, 37): "segment",
+    ("115-4y-18-1", 38, 40): "segment",
+    ("112-4y-02-1", 39, 40): "segment",
+    ("112-4y-14-2", 48, 50): "segment",
+    ("113-4y-09-1", 20, 21): "segment",
+    ("114-4y-05-1", 22, 23): "segment",
+    ("114-4y-05-1", 47, 48): "segment",
+    ("115-4y-01-2", 11, 12): "segment",
+    ("115-4y-10-1", 47, 48): "segment",
+    ("115-4y-14-1", 49, 50): "segment",
+    ("115-4y-19-1", 41, 42): "segment",
+    ("112-4y-05-1", 19, 20): "segment",
+    ("113-4y-05-2", 49, 50): "segment",
+}
+TEXT_FIXES = {
+    ("114-4y-00-mc", 1): [("question", "i = 1 −。", "i = √(−1)。")],
+    ("114-4y-00-mb", 2): [("question", "標準位置角 =3.1 θ",
+                           "標準位置角 θ = 3.1")],
+    ("115-4y-00-ma", 18): [("question", "f ( − 1) = −、8 f (1) = − 4",
+                            "f(−1) = −8、f(1) = −4")],
+    ("112-4y-00-mc", 9): [("question", "平面 1 E ,與另一平面 2 E",
+                           "平面 E<sub>1</sub>，與另一平面 E<sub>2</sub>")],
+    ("114-4y-00-c", 17): [("options.D",
+                           "夾燈盞省油效能受氣溫影響貴重?",
+                           "夾燈盞省油效能受氣溫影響")],
+    ("114-4y-00-c", 27): [("options.D",
+                           "恐將淪為「蠻邦鄙野之地」 古代韓國",
+                           "恐將淪為「蠻邦鄙野之地」")],
+    ("112-4y-16-2", 9): [("question", "なんだか 9. 部下:「ら。」",
+                          "なんだから。」")],
+}
+# Option-D passage tails cut at a marker (the rest is the group
+# passage, shown via the group crop).
+OPTION_D_CUT = {
+    ("114-4y-00-c", 17): "夾燈盞省油效能受氣溫影響",
+    ("114-4y-00-c", 27): "恐將淪為「蠻邦鄙野之地」",
+}
+
+
+def apply_exam_overrides(exam):
+    eid = exam["id"]
+    # Shared papers are built under each sharer's id with the same
+    # questions; overrides keyed to the source id apply to sharers.
+    scat, ssubj = source_key(exam["categoryCode"], exam["subjectCode"])
+    source_id = f"{exam['year']}-4y-{scat}-{ssubj}"
+    for q in exam["questions"]:
+        n = q["number"]
+        for key in (eid, source_id):
+            for field, old, new in TEXT_FIXES.get((key, n), []):
+                if field.startswith("options."):
+                    k = field.split(".")[1]
+                    q["options"][k] = q["options"].get(k, "").replace(old, new)
+                else:
+                    q[field] = q.get(field, "").replace(old, new)
+            cut = OPTION_D_CUT.get((key, n))
+            if cut and cut in q.get("options", {}).get("D", ""):
+                d = q["options"]["D"]
+                q["options"]["D"] = d[:d.index(cut) + len(cut)]
+            if n in FORCE_CROP.get(key, set()):
+                flags = q.setdefault("qualityFlags", [])
+                if "garbled_text_crop_likely" not in flags:
+                    flags.append("garbled_text_crop_likely")
+                    flags.sort()
+                q["_forceRecrop"] = True
+        for (key, first, last), mode in FORCE_GROUP_CROP.items():
+            if key in (eid, source_id) and first <= n <= last:
+                q["_forceGroupCrop"] = mode
+    return exam
+
+
 def generate_crops(pdf_path, exam, source_exam_id, image_cache):
     """Crop flagged questions of one paper into image_cache.
 
@@ -1410,7 +1628,8 @@ def generate_crops(pdf_path, exam, source_exam_id, image_cache):
     generated once under the source exam id and referenced by all sharers.
     """
     questions = exam["questions"]
-    flagged = [q for q in questions if q.get("qualityFlags")]
+    flagged = [q for q in questions if q.get("qualityFlags")
+               or q.get("_forceRecrop")]
     made, failures = 0, []
     doc = fitz.open(pdf_path)
     try:
@@ -1457,28 +1676,65 @@ def generate_crops(pdf_path, exam, source_exam_id, image_cache):
         if not flagged:
             return made, failures
 
-        # Group-stem figures: one shared crop per group.
+        # Group-stem figures / passages: one shared crop per group.
+        # Groups are consecutive questions sharing a stem, plus any
+        # forced range (table/passage groups whose stem text is
+        # flattened or missing). Spaced labels "表 ( 一 )" count.
         groups = {}
         for q in questions:
             stem = q.get("groupStem") or ""
-            if stem and any(w in stem for w in FIGURE_WORDS):
+            forced = q.get("_forceGroupCrop")
+            if stem and (forced or re.search(
+                    r"[圖表]\s*[（(]\s*[一二三四五六七八九十\d]", stem)
+                    or any(w in stem for w in FIGURE_WORDS)):
                 groups.setdefault(stem, []).append(q["number"])
+            elif forced:
+                groups.setdefault(f"__force_{q['number']}", []).append(
+                    q["number"])
+        # Merge forced ranges that share a mode but not a stem
+        # (subsequent questions may still have an empty stem).
+        merged = {}
         for stem, nums in groups.items():
+            merged.setdefault(tuple(sorted(nums)), stem)
+        for nums_tuple, stem in merged.items():
+            nums = list(nums_tuple)
             first, last_n = min(nums), max(nums)
             name = f"group{first}-{last_n}.webp"
             dest = out_dir / name
+            mode = next((q.get("_forceGroupCrop") for q in questions
+                         if q["number"] in nums
+                         and q.get("_forceGroupCrop")), None)
             gm = next((g for g in group_markers
                        if g["start"] <= first and g["end"] >= last_n
                        and (first not in markers
                             or g["line"]["key"] < markers[first]["key"])),
                       None)
-            ok = _valid_image(dest)
+            # Forced groups always recrop: a cached crop may be the
+            # old announcement-only sliver.
+            ok = False if mode else _valid_image(dest)
             if not ok:
-                if gm is not None and first in markers:
+                if mode == "right" and gm is not None:
+                    # Passage in the right column of the marker page
+                    # (114 國文 Q16-19 / Q24-27).
+                    page = doc[gm["line"]["page"]]
                     ok = render_crop(
                         doc,
-                        _segment_parts(doc, gm["line"], markers[first]),
-                        dest)
+                        [(gm["line"]["page"], CROP_TOP,
+                          page.rect.height - CROP_BOTTOM)],
+                        dest, x_frac=(0.50, 1.0))
+                elif gm is not None and first in markers:
+                    parts = _segment_parts(doc, gm["line"],
+                                           markers[first])
+                    height = sum(y1 - y0 for _, y0, y1 in parts)
+                    if mode == "auto" and height < 120 \
+                            and last_n in markers:
+                        # Announcement-only stem and nothing between
+                        # it and Q1 of the group: the passage is
+                        # beside/below the questions, so crop the
+                        # whole group span.
+                        end = next_boundary(markers[last_n])
+                        parts = _segment_parts(doc, gm["line"], end)
+                    ok = render_crop(doc, parts, dest)
                 elif first == 1 and first in markers:
                     ok = render_crop(
                         doc, _segment_parts(doc, None, markers[first]),
@@ -1497,7 +1753,7 @@ def generate_crops(pdf_path, exam, source_exam_id, image_cache):
             n = q["number"]
             name = f"q{n}.webp"
             dest = out_dir / name
-            if _valid_image(dest):
+            if _valid_image(dest) and not q.get("_forceRecrop"):
                 q["image"] = f"{rel_dir}/{name}"
                 made += 1
                 continue
@@ -1594,6 +1850,7 @@ def build_year(year, cache, jobs=8, image_cache=None):
                 variants.append((score, qs))
             questions = min(variants, key=lambda x: x[0])[1]
             flag_script_questions(paths[exam_name], pages, questions)
+            flag_extra_questions(questions)
         title = (f"{year}學年度 共同科目 {short}" if cat == "00"
                  else f"{year}學年度 {CATEGORIES[cat]} {short}")
         exam = {
@@ -1614,6 +1871,7 @@ def build_year(year, cache, jobs=8, image_cache=None):
             ),
             "questions": questions,
         }
+        apply_exam_overrides(exam)
         problems = validate_exam(exam)
         exam["validation"] = {
             "ok": not problems, "problems": problems,
@@ -1641,7 +1899,8 @@ def build_year(year, cache, jobs=8, image_cache=None):
 def public_exam(exam):
     out = json.loads(json.dumps(exam, ensure_ascii=False))
     for q in out["questions"]:
-        q.pop("_optionsFound", None)
+        for k in [k for k in q if k.startswith("_")]:
+            q.pop(k, None)
     return out
 
 
@@ -1671,6 +1930,7 @@ def write_output(root, years_data, keep_years=4, image_cache=None):
                 "totalQuestions": exam["totalQuestions"],
                 "examType": exam["examType"],
                 "flaggedQuestions": exam["validation"]["flaggedQuestions"],
+                "sourceExamPdf": exam.get("sourceExamPdf"),
                 "path": rel,
             })
     # Crop images: preserve existing ones (years not rebuilt this run),

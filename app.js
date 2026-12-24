@@ -545,6 +545,13 @@ function getSelectedExam() {
   return state.exams.find((e) => e.categoryCode === cat && e.year === year && e.subjectCode === subjectCode);
 }
 
+// 官方原卷 PDF 連結：優先用 manifest 帶的 sourceExamPdf，
+// 舊 manifest 沒有時依官方 downloader 規則組（檔名 base64）。
+function officialPdfUrl(exam) {
+  const name = `${exam.year}-4y-${exam.categoryCode}-${exam.subjectCode}.pdf`;
+  return `https://web1.tcte.edu.tw/EXAM/${exam.year}_4y/downloader.php?obj=${btoa(name)}`;
+}
+
 function renderSelectView() {
   const exam = getSelectedExam();
   const statusBox = document.getElementById("selectedExamStatus");
@@ -559,7 +566,8 @@ function renderSelectView() {
         <div class="muted">${escapeHtml(exam.subjectFullName)}（共 ${exam.totalQuestions} 題）</div>
       </div>
       <div>${badgeHtml}</div>
-      ${exam.examType === "practical" ? '<div class="muted">術科試題，無標準答案，請點「查看官方原卷」練習。</div>' : ""}
+      ${exam.examType === "practical" ? `<div class="muted">術科試題，無標準答案，請點下方按鈕查看官方原卷練習。</div>
+      <div style="margin-top:0.5rem;"><a class="btn btn-primary" href="${escapeHtml(exam.sourceExamPdf || officialPdfUrl(exam))}" target="_blank" rel="noopener">查看官方原卷 PDF</a></div>` : ""}
       ${exam.flaggedQuestions ? `<div class="muted">本卷有 ${exam.flaggedQuestions} 題含圖表／公式，作答時請對照官方原卷。</div>` : ""}
     `;
     const startBtn = document.getElementById("startExamBtn");

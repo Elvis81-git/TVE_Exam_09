@@ -3,7 +3,7 @@
 import argparse, collections, json, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from update_exams import validate_exam
+from update_exams import validate_exam, _cid_garbled
 
 def main():
     ap = argparse.ArgumentParser()
@@ -29,6 +29,35 @@ def main():
         for q in exam["questions"]:
             for f in q.get("qualityFlags", []):
                 flag_counts[f] += 1
+        # Defect-class checks (2026-12-24 rescan): truncated subject
+        # name, CID-garbled question without crop, bad sub markup
+        # (COP28 / chromate), announcement-only or PUA groupStem
+        # without group crop, empty groupStem inside announced range.
+        if exam.get("subjectFullName", "").endswith(("、", "，", ",")):
+            problems.append(f"{exam['id']}: subjectFullName trailing 、")
+        qs = exam["questions"]
+        for i, q in enumerate(qs):
+            txt = (q.get("groupStem", "") + q["question"]
+                   + " ".join(q["options"].values()))
+            if not q.get("image") and _cid_garbled(
+                    q["question"] + " " + " ".join(q["options"].values())):
+                problems.append(f"{exam['id']} Q{q['number']}: CID garble no crop")
+            if re.search(r"COP<sub>|CrO<sub>42|Cr<sub>2</sub>O<sub>72", txt):
+                problems.append(f"{exam['id']} Q{q['number']}: bad sub markup")
+            gs = q.get("groupStem", "")
+            if gs and len(gs) < 50 and "回答" in gs and not q.get("groupImage"):
+                problems.append(f"{exam['id']} Q{q['number']}: announcement-only GS no groupImage")
+            if any("\ue000" <= c <= "\uf8ff" for c in gs) and not q.get("groupImage"):
+                problems.append(f"{exam['id']} Q{q['number']}: PUA groupStem no groupImage")
+            if i and not gs:
+                for prev in reversed(qs[:i]):
+                    if prev.get("groupStem"):
+                        m = re.search(r"第?\s*(\d+)\s*[-－–−~～至]\s*(\d+)\s*題",
+                                      prev["groupStem"])
+                        if m and int(m.group(1)) <= q["number"] <= int(m.group(2)) \
+                                and int(m.group(2)) - int(m.group(1)) <= 6:
+                            problems.append(f"{exam['id']} Q{q['number']}: empty GS in range {m.groups()}")
+                        break
     expected_per_year = 45
     for y in manifest["years"]:
         if by_year[y] != expected_per_year:

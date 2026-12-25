@@ -50,13 +50,24 @@ function jsonResponse(obj) {
 }
 
 /**
- * GET 測試端點（方便瀏覽器直接開啟網址確認服務是否正常）
+ * GET 測試端點（亦支援 ?action=getLeaderboard 查詢各科前 10 名排行榜）
  */
-function doGet() {
-  return jsonResponse({
-    status: 'ok',
-    message: '統測歷屆試題線上練習與錯題紀錄系統 API 運作中'
-  });
+function doGet(e) {
+  try {
+    const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action).trim() : '';
+    if (action === 'getLeaderboard') {
+      return handleGetLeaderboard();
+    }
+    return jsonResponse({
+      status: 'ok',
+      message: '統測歷屆試題線上練習與錯題紀錄系統 API 運作中'
+    });
+  } catch (err) {
+    return jsonResponse({
+      status: 'error',
+      message: '伺服器處理失敗：' + (err && err.message ? err.message : String(err))
+    });
+  }
 }
 
 /**
@@ -80,6 +91,8 @@ function doPost(e) {
         return handleSaveRecord(data);
       case 'getHistory':
         return handleGetHistory(data);
+      case 'getLeaderboard':
+        return handleGetLeaderboard();
       default:
         return jsonResponse({ status: 'error', message: '未知的 action：' + action });
     }
@@ -271,5 +284,112 @@ function handleGetHistory(data) {
   return jsonResponse({
     status: 'success',
     records: records
+  });
+}
+
+/**
+ * 5. 查詢各科與各試卷前 10 名排行榜（每人同科/同卷取最高分，不回傳密碼與錯題明細）
+ */
+function handleGetLeaderboard() {
+  const sheet = getOrCreateSheet(SHEET_RECORDS, [
+    'timestamp',
+    'account',
+    'name',
+    'exam_title',
+    'score',
+    'total_questions',
+    'wrong_details'
+  ]);
+  const rows = sheet.getDataRange().getValues();
+  const subjectBest = {};
+  const examBest = {};
+
+  for (let i = 1; i < rows.length; i++) {
+    const rowAcc = String(rows[i][1] || '').trim();
+    const rowName = String(rows[i][2] || '').trim() || rowAcc;
+    const examTitle = String(rows[i][3] || '').trim();
+    const score = Number(rows[i][4]);
+    const totalQ = Number(rows[i][5]) || 50;
+
+    if (!rowName || !examTitle || isNaN(score)) continue;
+
+    let rawTime = rows[i][0];
+    const ts = rawTime instanceof Date
+      ? Utilities.formatDate(rawTime, 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss')
+      : String(rawTime || '');
+
+    const subject = examTitle.replace(/^\d+學年度\s*/, '').trim() || examTitle;
+    const studentKey = (rowAcc || rowName).toLowerCase();
+    const entry = {
+      name: rowName,
+      score: score,
+      total_questions: totalQ,
+      exam_title: examTitle,
+      subject: subject,
+      timestamp: ts
+    };
+
+    if (!subjectBest[subject]) subjectBest[subject] = {};
+    const curSub = subjectBest[subject][studentKey];
+    if (!curSub || score > curSub.score || (score === curSub.score && ts < curSub.timestamp)) {
+      subjectBest[subject][studentKey] = entry;
+    }
+
+    if (!examBest[examTitle]) examBest[examTitle] = {};
+    const curEx = examBest[examTitle][studentKey];
+    if (!curEx || score > curEx.score || (score === curEx.score && ts < curEx.timestamp)) {
+      examBest[examTitle][studentKey] = entry;
+    }
+  }
+
+  const sortTop10 = function(mapObj) {
+    return Object.keys(mapObj)
+      .map(function(k) { return mapObj[k]; })
+      .sort(function(a, b) {
+        if (b.score !== a.score) return b.score - a.score;
+        return a.timestamp < b.timestamp ? -1 : (a.timestamp > b.timestamp ? 1 : 0);
+      })
+      .slice(0, 10);
+  };
+
+  const bySubject = {};
+  const subjects = [];
+  Object.keys(subjectBest).sort().forEach(function(sub) {
+    const top10 = sortTop10(subjectBest[sub]);
+    if (top10.length > 0) {
+      bySubject[sub] = top10;
+      subjects.push({
+        subject: sub,
+        championName: top10[0].name,
+        championScore: top10[0].score,
+        championExam: top10[0].exam_title,
+        championTime: top10[0].timestamp,
+        participantCount: Object.keys(subjectBest[sub]).length
+      });
+    }
+  });
+
+  const byExam = {};
+  const exams = [];
+  Object.keys(examBest).sort().reverse().forEach(function(ex) {
+    const top10 = sortTop10(examBest[ex]);
+    if (top10.length > 0) {
+      byExam[ex] = top10;
+      exams.push({
+        exam_title: ex,
+        championName: top10[0].name,
+        championScore: top10[0].score,
+        participantCount: Object.keys(examBest[ex]).length
+      });
+    }
+  });
+
+  return jsonResponse({
+    status: 'success',
+    updatedAt: Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss'),
+    subjects: subjects,
+    exams: exams,
+    bySubject: bySubject,
+    byExam: byExam
   });
 }

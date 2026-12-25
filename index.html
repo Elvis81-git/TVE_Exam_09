@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>統測歷屆試題線上練習與錯題紀錄系統</title>
-  <link rel="stylesheet" href="style.css?v=9" />
+  <link rel="stylesheet" href="style.css?v=10" />
   <script>
     // Apply saved font size before first paint to avoid flash.
     try {
@@ -24,6 +24,7 @@
       <nav class="header-nav">
         <button id="navExamBtn" class="nav-btn active" type="button">線上測驗</button>
         <button id="navHistoryBtn" class="nav-btn" type="button">歷史紀錄與錯題本</button>
+        <button id="navLeaderboardBtn" class="nav-btn" type="button">🏆 排行榜</button>
       </nav>
       <div class="user-info">
         <div class="font-size-toggle" role="group" aria-label="字體大小">
@@ -76,6 +77,7 @@
         </form>
 
         <div class="auth-footer">
+          <button id="authLeaderboardBtn" class="btn btn-outline btn-sm" type="button">🏆 查看統測各科排行榜</button>
           <button id="demoLoginBtn" class="btn btn-ghost btn-sm" type="button">使用離線體驗模式（不連線試算表）</button>
           <div class="font-size-toggle" role="group" aria-label="字體大小">
             <span class="font-size-label">字體</span>
@@ -214,6 +216,7 @@
           <button id="retrySyncBtn" class="btn btn-outline hidden" type="button">重新同步至雲端</button>
           <button id="retakeExamBtn" class="btn btn-outline" type="button">重新作答本卷</button>
           <button id="backToSelectBtn" class="btn btn-primary" type="button">選擇其他試卷</button>
+          <button id="goToLeaderboardBtn" class="btn btn-outline" type="button">🏆 查看本科排行榜</button>
           <button id="goToHistoryBtn" class="btn btn-outline" type="button">查看歷史紀錄與錯題本</button>
         </div>
       </div>
@@ -260,6 +263,41 @@
         <div id="historyMistakesPanel" class="hidden"></div>
       </div>
     </section>
+
+    <!-- 5. 統測各科英雄排行榜分頁（前 10 名，交卷後自動更新） -->
+    <section id="leaderboardView" class="view-section hidden">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>🏆 統測各科英雄排行榜（前 10 名）</h2>
+            <p class="muted">點選任一科目即可查看目前最高分同學；完成作答交卷後將自動更新雲端榜單。</p>
+          </div>
+          <div class="lb-header-actions">
+            <button id="lbBackToLoginBtn" class="btn btn-outline btn-sm hidden" type="button">← 返回登入</button>
+            <a href="https://elvis81-git.github.io/chi-eng/leaderboard.html" class="btn btn-outline btn-sm" target="_blank" rel="noopener">🌟 三合一總榜</a>
+            <button id="refreshLeaderboardBtn" class="btn btn-primary btn-sm" type="button">🔄 重新整理榜單</button>
+          </div>
+        </div>
+
+        <div id="lbStatusBanner" class="alert alert-warning hidden"></div>
+
+        <!-- 各科目前榜首一覽牆 -->
+        <div class="lb-section-title">👑 各科目前榜首（點選卡片查看前 10 名）</div>
+        <div id="lbChampionsGrid" class="lb-champions-grid"></div>
+
+        <!-- 依科目 / 依試卷切換與選擇 -->
+        <div class="lb-controls-row">
+          <div class="sub-tabs" style="margin-bottom:0;border-bottom:none;">
+            <button id="lbTabSubject" class="sub-tab active" type="button">依科目排行</button>
+            <button id="lbTabExam" class="sub-tab" type="button">依單份試卷排行</button>
+          </div>
+          <select id="lbScopeSelect" class="lb-scope-select"></select>
+        </div>
+
+        <div id="lbTablePanel"></div>
+        <p id="lbUpdatedAt" class="muted" style="margin-top:0.85rem;font-size:0.82rem;"></p>
+      </div>
+    </section>
   </main>
 
     <!-- 畫筆計算工具：浮動按鈕 + 工具列 + 全螢幕畫布（作答時計算用） -->
@@ -292,6 +330,6 @@
   </div>
   <canvas id="drawCanvas" class="draw-canvas hidden"></canvas>
 
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

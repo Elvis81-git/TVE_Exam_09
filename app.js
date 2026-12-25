@@ -20,6 +20,9 @@ const state = {
   timerSeconds: 0,
   timerHandle: null,
   lastRecordPayload: null,
+  leaderboard: null,
+  lbMode: "subject", // "subject" | "exam"
+  lbSelectedKey: "",
 };
 
 // ============================================================
@@ -102,17 +105,23 @@ async function callGas(payload) {
 // ============================================================
 // 畫面切換
 // ============================================================
-const views = ["authView", "selectView", "quizView", "resultView", "historyView"];
+const views = ["authView", "selectView", "quizView", "resultView", "historyView", "leaderboardView"];
 
 function showView(viewId) {
   for (const id of views) {
     document.getElementById(id).classList.toggle("hidden", id !== viewId);
   }
   const topHeader = document.getElementById("topHeader");
-  topHeader.classList.toggle("hidden", viewId === "authView");
+  const isLoggedIn = Boolean(state.user);
+  topHeader.classList.toggle("hidden", viewId === "authView" || !isLoggedIn);
+
+  const backLoginBtn = document.getElementById("lbBackToLoginBtn");
+  if (backLoginBtn) backLoginBtn.classList.toggle("hidden", isLoggedIn);
 
   document.getElementById("navExamBtn").classList.toggle("active", viewId === "selectView" || viewId === "quizView" || viewId === "resultView");
   document.getElementById("navHistoryBtn").classList.toggle("active", viewId === "historyView");
+  const navLbBtn = document.getElementById("navLeaderboardBtn");
+  if (navLbBtn) navLbBtn.classList.toggle("active", viewId === "leaderboardView");
   // 畫筆計算只在作答與檢討畫面出現；切換畫面時先退出畫筆模式，
   // 避免畫布擋住新畫面的操作（筆跡保留，重新開啟還在）。
   const drawBtn = document.getElementById("drawToggleBtn");
@@ -964,7 +973,9 @@ async function syncRecordToCloud(recordPayload) {
     const res = await callGas(recordPayload);
     if (res.status === "success") {
       badge.className = "sync-badge synced";
-      badge.textContent = "紀錄已同步至雲端 ✓";
+      badge.textContent = "紀錄已同步至雲端 ✓（排行榜已更新）";
+      // 考完交卷後自動刷新雲端排行榜快取
+      fetchLeaderboard(true).catch(() => {});
     } else {
       throw new Error(res.message || "雲端寫入失敗");
     }
@@ -1150,6 +1161,57 @@ function bindEvents() {
     showView("historyView");
   });
 
+  document.getElementById("navLeaderboardBtn").addEventListener("click", () => {
+    stopTimer();
+    openLeaderboardView();
+  });
+
+  const authLbBtn = document.getElementById("authLeaderboardBtn");
+  if (authLbBtn) {
+    authLbBtn.addEventListener("click", () => openLeaderboardView());
+  }
+
+  const lbBackBtn = document.getElementById("lbBackToLoginBtn");
+  if (lbBackBtn) {
+    lbBackBtn.addEventListener("click", () => showView("authView"));
+  }
+
+  const goLbBtn = document.getElementById("goToLeaderboardBtn");
+  if (goLbBtn) {
+    goLbBtn.addEventListener("click", () => {
+      const curTitle = state.currentExam ? state.currentExam.title : "";
+      const curSub = curTitle.replace(/^\d+學年度\s*/, "").trim();
+      openLeaderboardView(curSub, true);
+    });
+  }
+
+  document.getElementById("refreshLeaderboardBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("refreshLeaderboardBtn");
+    btn.disabled = true;
+    btn.textContent = "更新中...";
+    await fetchLeaderboard(true);
+    renderLeaderboardView();
+    btn.disabled = false;
+    btn.textContent = "🔄 重新整理榜單";
+  });
+
+  document.getElementById("lbTabSubject").addEventListener("click", () => {
+    state.lbMode = "subject";
+    state.lbSelectedKey = "";
+    renderLeaderboardView();
+  });
+
+  document.getElementById("lbTabExam").addEventListener("click", () => {
+    state.lbMode = "exam";
+    state.lbSelectedKey = "";
+    renderLeaderboardView();
+  });
+
+  document.getElementById("lbScopeSelect").addEventListener("change", (e) => {
+    state.lbSelectedKey = e.target.value;
+    renderLeaderboardTableOnly();
+  });
+
   document.getElementById("categorySelect").addEventListener("change", () => { populateSubjects(); renderSelectView(); });
   document.getElementById("yearSelect").addEventListener("change", () => { populateSubjects(); renderSelectView(); });
   document.getElementById("subjectSelect").addEventListener("change", renderSelectView);
@@ -1224,3 +1286,194 @@ function bindEvents() {
 }
 
 document.addEventListener("DOMContentLoaded", initApp);
+
+// ============================================================
+// 🏆 統測各科英雄排行榜（Top 10）
+// ============================================================
+async function openLeaderboardView(preferredSubject = "", forceRefresh = false) {
+  showView("leaderboardView");
+  if (preferredSubject) {
+    state.lbMode = "subject";
+    state.lbSelectedKey = preferredSubject;
+  }
+  await fetchLeaderboard(forceRefresh);
+  renderLeaderboardView();
+}
+
+async function fetchLeaderboard(force = false) {
+  const banner = document.getElementById("lbStatusBanner");
+  const panel = document.getElementById("lbTablePanel");
+  if (banner) banner.classList.add("hidden");
+
+  if (!force && state.leaderboard) return;
+
+  if (!isGasConfigured()) {
+    state.leaderboard = buildLocalExamLeaderboard(state.history);
+    if (banner) {
+      banner.textContent = "目前為離線模式，顯示本機練習紀錄。";
+      banner.classList.remove("hidden");
+    }
+    return;
+  }
+
+  if (panel) panel.innerHTML = '<p class="muted" style="padding:1rem 0;">正在載入雲端排行榜...</p>';
+  try {
+    const res = await callGas({ action: "getLeaderboard" });
+    if (res.status !== "success") {
+      throw new Error(res.message || "無法取得排行榜");
+    }
+    state.leaderboard = res;
+  } catch (err) {
+    state.leaderboard = buildLocalExamLeaderboard(state.history);
+    if (banner) {
+      banner.textContent = `⚠️ 無法取得雲端排行榜（${err.message}）。若尚未更新 Google Apps Script，請老師貼上新版 Code.gs 並部署新版本。`;
+      banner.classList.remove("hidden");
+    }
+  }
+}
+
+function buildLocalExamLeaderboard(records) {
+  const subjectBest = {};
+  const examBest = {};
+  (records || []).forEach((r) => {
+    const name = String(r.name || r.account || "練習生").trim();
+    const examTitle = String(r.exam_title || "").trim();
+    const score = Number(r.score);
+    if (!examTitle || isNaN(score)) return;
+    const subject = examTitle.replace(/^\d+學年度\s*/, "").trim() || examTitle;
+    const sk = String(r.account || name).toLowerCase();
+    const entry = { name, score, total_questions: Number(r.total_questions) || 50, exam_title: examTitle, subject, timestamp: r.timestamp || "" };
+    if (!subjectBest[subject]) subjectBest[subject] = {};
+    if (!subjectBest[subject][sk] || score > subjectBest[subject][sk].score) subjectBest[subject][sk] = entry;
+    if (!examBest[examTitle]) examBest[examTitle] = {};
+    if (!examBest[examTitle][sk] || score > examBest[examTitle][sk].score) examBest[examTitle][sk] = entry;
+  });
+  const top10 = (m) => Object.values(m).sort((a, b) => b.score - a.score).slice(0, 10);
+  const bySubject = {};
+  const subjects = [];
+  Object.keys(subjectBest).sort().forEach((sub) => {
+    const list = top10(subjectBest[sub]);
+    if (list.length) {
+      bySubject[sub] = list;
+      subjects.push({ subject: sub, championName: list[0].name, championScore: list[0].score, championExam: list[0].exam_title, participantCount: Object.keys(subjectBest[sub]).length });
+    }
+  });
+  const byExam = {};
+  const exams = [];
+  Object.keys(examBest).sort().reverse().forEach((ex) => {
+    const list = top10(examBest[ex]);
+    if (list.length) {
+      byExam[ex] = list;
+      exams.push({ exam_title: ex, championName: list[0].name, championScore: list[0].score, participantCount: Object.keys(examBest[ex]).length });
+    }
+  });
+  return { status: "success", updatedAt: formatTimestampNow(), subjects, exams, bySubject, byExam };
+}
+
+function renderLeaderboardView() {
+  const data = state.leaderboard;
+  const champGrid = document.getElementById("lbChampionsGrid");
+  const selectEl = document.getElementById("lbScopeSelect");
+  const tabSub = document.getElementById("lbTabSubject");
+  const tabEx = document.getElementById("lbTabExam");
+  const updatedEl = document.getElementById("lbUpdatedAt");
+
+  if (tabSub) tabSub.classList.toggle("active", state.lbMode === "subject");
+  if (tabEx) tabEx.classList.toggle("active", state.lbMode === "exam");
+  if (updatedEl) updatedEl.textContent = data && data.updatedAt ? `榜單最後更新：${data.updatedAt}` : "";
+
+  const subjects = (data && data.subjects) || [];
+  const exams = (data && data.exams) || [];
+
+  // 各科榜首卡片牆
+  if (champGrid) {
+    if (!subjects.length) {
+      champGrid.innerHTML = '<p class="muted">目前尚未有作答成績上榜，快去完成測驗搶下第一位榜首！</p>';
+    } else {
+      champGrid.innerHTML = subjects.map((s) => {
+        const active = state.lbMode === "subject" && state.lbSelectedKey === s.subject;
+        return `
+          <button type="button" class="lb-champ-card ${active ? "active" : ""}" data-subject="${escapeHtml(s.subject)}">
+            <div class="lb-champ-sub">${escapeHtml(s.subject)}</div>
+            <div class="lb-champ-who">👑 ${escapeHtml(s.championName)}</div>
+            <div class="lb-champ-score">${s.championScore} 分 <small>(${s.participantCount}人上榜)</small></div>
+          </button>
+        `;
+      }).join("");
+      champGrid.querySelectorAll(".lb-champ-card").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.lbMode = "subject";
+          state.lbSelectedKey = btn.dataset.subject;
+          renderLeaderboardView();
+        });
+      });
+    }
+  }
+
+  // 下拉選單項目
+  const keys = state.lbMode === "subject" ? subjects.map((s) => s.subject) : exams.map((e) => e.exam_title);
+  if (selectEl) {
+    selectEl.innerHTML = keys.length
+      ? keys.map((k) => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join("")
+      : '<option value="">尚無資料</option>';
+    if (state.lbSelectedKey && keys.includes(state.lbSelectedKey)) {
+      selectEl.value = state.lbSelectedKey;
+    } else if (keys.length) {
+      state.lbSelectedKey = keys[0];
+      selectEl.value = keys[0];
+    } else {
+      state.lbSelectedKey = "";
+    }
+  }
+
+  renderLeaderboardTableOnly();
+}
+
+function renderLeaderboardTableOnly() {
+  const panel = document.getElementById("lbTablePanel");
+  const data = state.leaderboard;
+  if (!panel) return;
+
+  const list = !data || !state.lbSelectedKey
+    ? []
+    : (state.lbMode === "subject" ? (data.bySubject && data.bySubject[state.lbSelectedKey]) : (data.byExam && data.byExam[state.lbSelectedKey])) || [];
+
+  if (!list.length) {
+    panel.innerHTML = '<p class="muted" style="padding:1rem 0;">此項目目前尚無成績紀錄。</p>';
+    return;
+  }
+
+  const medals = ["🥇", "🥈", "🥉"];
+  const myName = state.user ? state.user.name : "";
+
+  panel.innerHTML = `
+    <div class="history-table-wrap">
+      <table class="history-table lb-rank-table">
+        <thead>
+          <tr>
+            <th style="width:72px;text-align:center;">名次</th>
+            <th>姓名</th>
+            <th>最高分</th>
+            <th>試卷名稱</th>
+            <th>更新時間</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.map((row, idx) => {
+            const rankHtml = idx < 3 ? `<span style="font-size:1.25rem;">${medals[idx]}</span>` : `<strong>#${idx + 1}</strong>`;
+            const isMe = myName && row.name === myName;
+            return `
+              <tr class="${idx < 3 ? `lb-row-top-${idx + 1}` : ""} ${isMe ? "lb-row-me" : ""}">
+                <td style="text-align:center;">${rankHtml}</td>
+                <td><strong>${escapeHtml(row.name)}</strong>${isMe ? ' <span class="badge badge-blue">我</span>' : ""}</td>
+                <td><span class="badge ${row.score >= 80 ? "badge-green" : "badge-blue"}">${row.score} 分</span></td>
+                <td>${escapeHtml(row.exam_title)}</td>
+                <td class="muted">${escapeHtml(String(row.timestamp || "").slice(0, 16))}</td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}

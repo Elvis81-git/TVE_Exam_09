@@ -1073,3 +1073,87 @@ img { max-width: 100%; height: auto; }
     padding: 7px 12px; font-size: 0.85rem; opacity: 0.94;
   }
 }
+
+/* ===== 🏆 各科英雄排行榜樣式 ===== */
+.lb-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.lb-section-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0.25rem 0 0.75rem;
+}
+.lb-champions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+.lb-champ-card {
+  text-align: left;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-alt);
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.lb-champ-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+}
+.lb-champ-card.active {
+  border-color: var(--primary);
+  background: var(--primary-light);
+}
+.lb-champ-sub {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 0.25rem;
+}
+.lb-champ-who {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.lb-champ-score {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--success);
+  margin-top: 0.15rem;
+}
+.lb-champ-score small {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.lb-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.75rem;
+  margin-bottom: 1rem;
+}
+.lb-scope-select {
+  min-width: 220px;
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.lb-row-top-1 { background: #fefce8; }
+.lb-row-top-2 { background: #f8fafc; }
+.lb-row-top-3 { background: #fff7ed; }
+.lb-row-me { outline: 2px solid var(--primary); outline-offset: -2px; }

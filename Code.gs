@@ -288,8 +288,19 @@ function handleGetHistory(data) {
 }
 
 /**
- * 5. 查詢各科與各試卷前 10 名排行榜（每人同科/同卷取最高分，不回傳密碼與錯題明細）
+ * 5. 查詢各科與各試卷前 10 名排行榜（每人同科/同卷取最高分，明確區分群別專業一/二與數學A/B/C）
  */
+function normalizeTveSubject_(examTitle) {
+  let sub = String(examTitle || '').replace(/^\d+學年度\s*/, '').trim() || String(examTitle || '');
+  // 相容早期僅商管群時期的舊紀錄（未標示群別的「專業一」「專業二」歸類為商業與管理群）
+  if (sub === '專業一' || sub === '專業二') {
+    sub = '商業與管理群 ' + sub;
+  } else if (/^(國文|英文|數學\([ABC]\))$/.test(sub)) {
+    sub = '共同科目 ' + sub;
+  }
+  return sub;
+}
+
 function handleGetLeaderboard() {
   const sheet = getOrCreateSheet(SHEET_RECORDS, [
     'timestamp',
@@ -318,14 +329,23 @@ function handleGetLeaderboard() {
       ? Utilities.formatDate(rawTime, 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss')
       : String(rawTime || '');
 
-    const subject = examTitle.replace(/^\d+學年度\s*/, '').trim() || examTitle;
+    const subject = normalizeTveSubject_(examTitle);
+    const parts = subject.split(/\s+/);
+    const groupName = parts.length >= 2 ? parts[0] : '共同科目';
+    const shortSubject = parts.length >= 2 ? parts.slice(1).join(' ') : subject;
+    const normalizedExamTitle = /^\d+學年度\s+/.test(examTitle)
+      ? examTitle.replace(/^(\d+學年度)\s+.+$/, '$1 ' + subject)
+      : examTitle;
+
     const studentKey = (rowAcc || rowName).toLowerCase();
     const entry = {
       name: rowName,
       score: score,
       total_questions: totalQ,
-      exam_title: examTitle,
+      exam_title: normalizedExamTitle,
       subject: subject,
+      group: groupName,
+      short_subject: shortSubject,
       timestamp: ts
     };
 
@@ -335,10 +355,10 @@ function handleGetLeaderboard() {
       subjectBest[subject][studentKey] = entry;
     }
 
-    if (!examBest[examTitle]) examBest[examTitle] = {};
-    const curEx = examBest[examTitle][studentKey];
+    if (!examBest[normalizedExamTitle]) examBest[normalizedExamTitle] = {};
+    const curEx = examBest[normalizedExamTitle][studentKey];
     if (!curEx || score > curEx.score || (score === curEx.score && ts < curEx.timestamp)) {
-      examBest[examTitle][studentKey] = entry;
+      examBest[normalizedExamTitle][studentKey] = entry;
     }
   }
 
@@ -360,6 +380,8 @@ function handleGetLeaderboard() {
       bySubject[sub] = top10;
       subjects.push({
         subject: sub,
+        group: top10[0].group,
+        short_subject: top10[0].short_subject,
         championName: top10[0].name,
         championScore: top10[0].score,
         championExam: top10[0].exam_title,
@@ -377,6 +399,8 @@ function handleGetLeaderboard() {
       byExam[ex] = top10;
       exams.push({
         exam_title: ex,
+        group: top10[0].group,
+        subject: top10[0].subject,
         championName: top10[0].name,
         championScore: top10[0].score,
         participantCount: Object.keys(examBest[ex]).length

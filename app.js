@@ -22,6 +22,7 @@ const state = {
   lastRecordPayload: null,
   leaderboard: null,
   lbMode: "subject", // "subject" | "exam"
+  lbCategory: "all", // "all" | 群別名稱（如 "共同科目"、"商業與管理群"）
   lbSelectedKey: "",
 };
 
@@ -1180,8 +1181,17 @@ function bindEvents() {
   if (goLbBtn) {
     goLbBtn.addEventListener("click", () => {
       const curTitle = state.currentExam ? state.currentExam.title : "";
-      const curSub = curTitle.replace(/^\d+學年度\s*/, "").trim();
+      const curSub = normalizeTveSubjectLabel(curTitle);
       openLeaderboardView(curSub, true);
+    });
+  }
+
+  const lbCatEl = document.getElementById("lbCategoryFilter");
+  if (lbCatEl) {
+    lbCatEl.addEventListener("change", (e) => {
+      state.lbCategory = e.target.value;
+      state.lbSelectedKey = "";
+      renderLeaderboardView();
     });
   }
 
@@ -1288,13 +1298,131 @@ function bindEvents() {
 document.addEventListener("DOMContentLoaded", initApp);
 
 // ============================================================
-// 🏆 統測各科英雄排行榜（Top 10）
+// 🏆 統測各科英雄排行榜（Top 10，明確區分群別專業一/二與數學A/B/C）
 // ============================================================
+function normalizeTveSubjectLabel(rawTitleOrSubject) {
+  let sub = String(rawTitleOrSubject || "").replace(/^\d+學年度\s*/, "").trim();
+  if (sub === "專業一" || sub === "專業二") return "商業與管理群 " + sub;
+  if (/^(國文|英文|數學\([ABC]\))$/.test(sub)) return "共同科目 " + sub;
+  return sub;
+}
+
+function splitTveGroupAndSubject(fullSub) {
+  const norm = normalizeTveSubjectLabel(fullSub);
+  const parts = norm.split(/\s+/);
+  if (parts.length >= 2) {
+    return { group: parts[0], shortSubject: parts.slice(1).join(" "), full: norm };
+  }
+  return { group: "共同科目", shortSubject: norm, full: norm };
+}
+
+function formatTveSubjectDisplay(fullSub) {
+  const { group, shortSubject } = splitTveGroupAndSubject(fullSub);
+  return `【${group}】${shortSubject}`;
+}
+
+function normalizeLeaderboardResponse(raw) {
+  if (!raw || raw.status !== "success") return raw;
+  const bySubject = {};
+  const byExam = {};
+  const subjectMap = {};
+  const examMap = {};
+
+  const ingestRow = (row) => {
+    const normSub = normalizeTveSubjectLabel(row.subject || row.exam_title);
+    const { group, shortSubject } = splitTveGroupAndSubject(normSub);
+    const rawEx = String(row.exam_title || "");
+    const normEx = /^\d+學年度\s+/.test(rawEx)
+      ? rawEx.replace(/^(\d+學年度)\s+.+$/, `$1 ${normSub}`)
+      : (rawEx || normSub);
+    const item = { ...row, subject: normSub, group, short_subject: shortSubject, exam_title: normEx };
+    const sk = String(item.name || "").toLowerCase();
+
+    if (!bySubject[normSub]) bySubject[normSub] = {};
+    const c1 = bySubject[normSub][sk];
+    if (!c1 || item.score > c1.score || (item.score === c1.score && item.timestamp < c1.timestamp)) {
+      bySubject[normSub][sk] = item;
+    }
+
+    if (!byExam[normEx]) byExam[normEx] = {};
+    const c2 = byExam[normEx][sk];
+    if (!c2 || item.score > c2.score || (item.score === c2.score && item.timestamp < c2.timestamp)) {
+      byExam[normEx][sk] = item;
+    }
+  };
+
+  Object.values(raw.bySubject || {}).forEach((arr) => (arr || []).forEach(ingestRow));
+  Object.values(raw.byExam || {}).forEach((arr) => (arr || []).forEach(ingestRow));
+
+  const sortTop10 = (m) => Object.values(m).sort((a, b) => (b.score !== a.score ? b.score - a.score : (a.timestamp < b.timestamp ? -1 : 1))).slice(0, 10);
+
+  const finalBySubject = {};
+  const subjects = [];
+  Object.keys(bySubject).sort().forEach((sub) => {
+    const list = sortTop10(bySubject[sub]);
+    if (list.length) {
+      finalBySubject[sub] = list;
+      subjectMap[sub] = {
+        subject: sub,
+        group: list[0].group,
+        short_subject: list[0].short_subject,
+        championName: list[0].name,
+        championScore: list[0].score,
+        championExam: list[0].exam_title,
+        participantCount: Object.keys(bySubject[sub]).length,
+      };
+      subjects.push(subjectMap[sub]);
+    }
+  });
+
+  const finalByExam = {};
+  const exams = [];
+  Object.keys(byExam).sort().reverse().forEach((ex) => {
+    const list = sortTop10(byExam[ex]);
+    if (list.length) {
+      finalByExam[ex] = list;
+      examMap[ex] = {
+        exam_title: ex,
+        group: list[0].group,
+        subject: list[0].subject,
+        championName: list[0].name,
+        championScore: list[0].score,
+        participantCount: Object.keys(byExam[ex]).length,
+      };
+      exams.push(examMap[ex]);
+    }
+  });
+
+  return {
+    status: "success",
+    updatedAt: raw.updatedAt || formatTimestampNow(),
+    subjects,
+    exams,
+    bySubject: finalBySubject,
+    byExam: finalByExam,
+  };
+}
+
+function getAllManifestSubjectsOrdered() {
+  const seen = new Set();
+  const out = [];
+  (state.exams || []).forEach((e) => {
+    const norm = normalizeTveSubjectLabel(e.title);
+    if (!seen.has(norm)) {
+      seen.add(norm);
+      out.push(splitTveGroupAndSubject(norm));
+    }
+  });
+  return out;
+}
+
 async function openLeaderboardView(preferredSubject = "", forceRefresh = false) {
   showView("leaderboardView");
   if (preferredSubject) {
+    const norm = normalizeTveSubjectLabel(preferredSubject);
     state.lbMode = "subject";
-    state.lbSelectedKey = preferredSubject;
+    state.lbCategory = splitTveGroupAndSubject(norm).group;
+    state.lbSelectedKey = norm;
   }
   await fetchLeaderboard(forceRefresh);
   renderLeaderboardView();
@@ -1322,7 +1450,7 @@ async function fetchLeaderboard(force = false) {
     if (res.status !== "success") {
       throw new Error(res.message || "無法取得排行榜");
     }
-    state.leaderboard = res;
+    state.leaderboard = normalizeLeaderboardResponse(res);
   } catch (err) {
     state.leaderboard = buildLocalExamLeaderboard(state.history);
     if (banner) {
@@ -1340,9 +1468,10 @@ function buildLocalExamLeaderboard(records) {
     const examTitle = String(r.exam_title || "").trim();
     const score = Number(r.score);
     if (!examTitle || isNaN(score)) return;
-    const subject = examTitle.replace(/^\d+學年度\s*/, "").trim() || examTitle;
+    const subject = normalizeTveSubjectLabel(examTitle);
+    const { group, shortSubject } = splitTveGroupAndSubject(subject);
     const sk = String(r.account || name).toLowerCase();
-    const entry = { name, score, total_questions: Number(r.total_questions) || 50, exam_title: examTitle, subject, timestamp: r.timestamp || "" };
+    const entry = { name, score, total_questions: Number(r.total_questions) || 50, exam_title: examTitle, subject, group, short_subject: shortSubject, timestamp: r.timestamp || "" };
     if (!subjectBest[subject]) subjectBest[subject] = {};
     if (!subjectBest[subject][sk] || score > subjectBest[subject][sk].score) subjectBest[subject][sk] = entry;
     if (!examBest[examTitle]) examBest[examTitle] = {};
@@ -1355,7 +1484,7 @@ function buildLocalExamLeaderboard(records) {
     const list = top10(subjectBest[sub]);
     if (list.length) {
       bySubject[sub] = list;
-      subjects.push({ subject: sub, championName: list[0].name, championScore: list[0].score, championExam: list[0].exam_title, participantCount: Object.keys(subjectBest[sub]).length });
+      subjects.push({ subject: sub, group: list[0].group, short_subject: list[0].short_subject, championName: list[0].name, championScore: list[0].score, championExam: list[0].exam_title, participantCount: Object.keys(subjectBest[sub]).length });
     }
   });
   const byExam = {};
@@ -1364,7 +1493,7 @@ function buildLocalExamLeaderboard(records) {
     const list = top10(examBest[ex]);
     if (list.length) {
       byExam[ex] = list;
-      exams.push({ exam_title: ex, championName: list[0].name, championScore: list[0].score, participantCount: Object.keys(examBest[ex]).length });
+      exams.push({ exam_title: ex, group: list[0].group, subject: list[0].subject, championName: list[0].name, championScore: list[0].score, participantCount: Object.keys(examBest[ex]).length });
     }
   });
   return { status: "success", updatedAt: formatTimestampNow(), subjects, exams, bySubject, byExam };
@@ -1372,6 +1501,7 @@ function buildLocalExamLeaderboard(records) {
 
 function renderLeaderboardView() {
   const data = state.leaderboard;
+  const catEl = document.getElementById("lbCategoryFilter");
   const champGrid = document.getElementById("lbChampionsGrid");
   const selectEl = document.getElementById("lbScopeSelect");
   const tabSub = document.getElementById("lbTabSubject");
@@ -1382,21 +1512,64 @@ function renderLeaderboardView() {
   if (tabEx) tabEx.classList.toggle("active", state.lbMode === "exam");
   if (updatedEl) updatedEl.textContent = data && data.updatedAt ? `榜單最後更新：${data.updatedAt}` : "";
 
-  const subjects = (data && data.subjects) || [];
-  const exams = (data && data.exams) || [];
+  const dataSubjects = (data && data.subjects) || [];
+  const dataExams = (data && data.exams) || [];
+  const dataSubjectMap = {};
+  dataSubjects.forEach((s) => { dataSubjectMap[s.subject] = s; });
 
-  // 各科榜首卡片牆
+  // 填入群（類）別篩選器（包含 00 共同科目 數學A/B/C 與 01~20 各群專業一/二）
+  const cats = (state.manifest && state.manifest.categories) || [];
+  if (catEl) {
+    const opts = ['<option value="all">全部群（類）別（有成績之科目）</option>'];
+    cats.forEach((c) => {
+      const hint = c.code === "00" ? "（國・英・數A/B/C）" : "（專業一・專業二）";
+      opts.push(`<option value="${escapeHtml(c.name)}">${escapeHtml(c.code)} ${escapeHtml(c.name)}${hint}</option>`);
+    });
+    catEl.innerHTML = opts.join("");
+    if (Array.from(catEl.options).some((o) => o.value === state.lbCategory)) {
+      catEl.value = state.lbCategory;
+    } else {
+      state.lbCategory = "all";
+      catEl.value = "all";
+    }
+  }
+
+  // 建立要顯示的科目清單：選「全部」時優先顯示已有成績的科目；選特定群別時完整列出該群所有科目（含數學A/B/C與專業一/二）
+  let displaySubjects = [];
+  if (state.lbCategory === "all") {
+    displaySubjects = dataSubjects.length
+      ? dataSubjects
+      : getAllManifestSubjectsOrdered().slice(0, 7).map((info) => ({
+          subject: info.full, group: info.group, short_subject: info.shortSubject,
+          championName: "", championScore: null, participantCount: 0
+        }));
+  } else {
+    const manifestSubs = getAllManifestSubjectsOrdered().filter((info) => info.group === state.lbCategory);
+    const seen = new Set();
+    manifestSubs.forEach((info) => {
+      seen.add(info.full);
+      displaySubjects.push(dataSubjectMap[info.full] || {
+        subject: info.full, group: info.group, short_subject: info.shortSubject,
+        championName: "", championScore: null, participantCount: 0
+      });
+    });
+    dataSubjects.filter((s) => s.group === state.lbCategory && !seen.has(s.subject)).forEach((s) => displaySubjects.push(s));
+  }
+
+  // 各科榜首卡片牆（明確標示【群別】科目，例如【商業與管理群】專業一、【共同科目】數學(A)）
   if (champGrid) {
-    if (!subjects.length) {
+    if (!displaySubjects.length) {
       champGrid.innerHTML = '<p class="muted">目前尚未有作答成績上榜，快去完成測驗搶下第一位榜首！</p>';
     } else {
-      champGrid.innerHTML = subjects.map((s) => {
+      champGrid.innerHTML = displaySubjects.map((s) => {
         const active = state.lbMode === "subject" && state.lbSelectedKey === s.subject;
+        const label = formatTveSubjectDisplay(s.subject);
+        const hasChamp = Boolean(s.championName);
         return `
           <button type="button" class="lb-champ-card ${active ? "active" : ""}" data-subject="${escapeHtml(s.subject)}">
-            <div class="lb-champ-sub">${escapeHtml(s.subject)}</div>
-            <div class="lb-champ-who">👑 ${escapeHtml(s.championName)}</div>
-            <div class="lb-champ-score">${s.championScore} 分 <small>(${s.participantCount}人上榜)</small></div>
+            <div class="lb-champ-sub">${escapeHtml(label)}</div>
+            <div class="lb-champ-who">${hasChamp ? "👑 " + escapeHtml(s.championName) : "尚無人上榜"}</div>
+            <div class="lb-champ-score">${hasChamp ? `${s.championScore} 分 <small>(${s.participantCount}人上榜)</small>` : "<small>快去搶下榜首！</small>"}</div>
           </button>
         `;
       }).join("");
@@ -1410,17 +1583,25 @@ function renderLeaderboardView() {
     }
   }
 
-  // 下拉選單項目
-  const keys = state.lbMode === "subject" ? subjects.map((s) => s.subject) : exams.map((e) => e.exam_title);
+  // 下拉選單項目（明確顯示【群別】科目）
+  const filteredExams = state.lbCategory === "all"
+    ? dataExams
+    : dataExams.filter((e) => e.group === state.lbCategory);
+
+  const items = state.lbMode === "subject"
+    ? displaySubjects.map((s) => ({ key: s.subject, label: formatTveSubjectDisplay(s.subject) }))
+    : filteredExams.map((e) => ({ key: e.exam_title, label: e.exam_title }));
+
   if (selectEl) {
-    selectEl.innerHTML = keys.length
-      ? keys.map((k) => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join("")
-      : '<option value="">尚無資料</option>';
-    if (state.lbSelectedKey && keys.includes(state.lbSelectedKey)) {
+    selectEl.innerHTML = items.length
+      ? items.map((it) => `<option value="${escapeHtml(it.key)}">${escapeHtml(it.label)}</option>`).join("")
+      : '<option value="">此群別尚無資料</option>';
+    const validKeys = items.map((it) => it.key);
+    if (state.lbSelectedKey && validKeys.includes(state.lbSelectedKey)) {
       selectEl.value = state.lbSelectedKey;
-    } else if (keys.length) {
-      state.lbSelectedKey = keys[0];
-      selectEl.value = keys[0];
+    } else if (validKeys.length) {
+      state.lbSelectedKey = validKeys[0];
+      selectEl.value = validKeys[0];
     } else {
       state.lbSelectedKey = "";
     }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>統測歷屆試題線上練習與錯題紀錄系統</title>
-  <link rel="stylesheet" href="style.css?v=10" />
+  <link rel="stylesheet" href="style.css?v=11" />
   <script>
     // Apply saved font size before first paint to avoid flash.
     try {
@@ -281,8 +281,11 @@
 
         <div id="lbStatusBanner" class="alert alert-warning hidden"></div>
 
-        <!-- 各科目前榜首一覽牆 -->
-        <div class="lb-section-title">👑 各科目前榜首（點選卡片查看前 10 名）</div>
+        <!-- 群別篩選 + 各科目前榜首一覽牆 -->
+        <div class="lb-controls-row" style="border-bottom:none;padding-bottom:0.25rem;margin-bottom:0.65rem;">
+          <div class="lb-section-title" style="margin:0;">👑 各群（類）別與科目榜首（明確區分各群專業一/二與數學A/B/C）</div>
+          <select id="lbCategoryFilter" class="lb-scope-select" aria-label="篩選群（類）別"></select>
+        </div>
         <div id="lbChampionsGrid" class="lb-champions-grid"></div>
 
         <!-- 依科目 / 依試卷切換與選擇 -->
@@ -330,6 +333,6 @@
   </div>
   <canvas id="drawCanvas" class="draw-canvas hidden"></canvas>
 
-  <script src="app.js?v=10"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
